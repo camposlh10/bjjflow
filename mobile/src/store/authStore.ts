@@ -95,6 +95,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async (options) => {
+    // Stop pushing to this phone for this account (needs the session, so first).
+    await import('../notifications/push').then(({ unregisterPush }) => unregisterPush()).catch(() => undefined);
     const refreshToken = get().refreshToken;
     if (refreshToken && options?.revoke !== false) {
       // End the session server-side too, so the token is useless if it ever leaked.
@@ -127,6 +129,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user: userJson ? (JSON.parse(userJson) as User) : null,
         hydrated: true,
       });
+      // An expired token gets refreshed now, while the saved screens load,
+      // instead of after the first requests fail. Lazy import: the API client
+      // imports this store.
+      if (accessToken && refreshToken) {
+        void import('../api/client').then(({ ensureFreshToken }) => ensureFreshToken());
+      }
     } catch {
       set({ hydrated: true });
     }

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { API_BASE_URL, refreshAccessToken } from '../api/client';
+import { API_BASE_URL, ensureFreshToken, refreshAccessToken } from '../api/client';
 import { useAuthStore } from '../store/authStore';
 
 /**
@@ -14,7 +14,8 @@ import { useAuthStore } from '../store/authStore';
  * expires, in which case we refresh the token and reconnect.
  */
 export type RealtimeEvent =
-  | { type: 'ready' }
+  /** Connected. `since` is when the link went down (or started): data older than that may be stale. */
+  | { type: 'ready'; since: number }
   | { type: 'message'; conversationId: number; messageId: number }
   | {
       type: 'notification';
@@ -50,7 +51,10 @@ const MAX_RETRY_MS = 30_000;
 const TOKEN_EXPIRED = 4001;
 
 let socket: WebSocket | null = null;
+let connecting = false;
 let running = false;
+// When the live link was last lost (or first started); null while connected.
+let downSince: number | null = Date.now();
 let retryMs = 1_000;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 let pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -80,13 +84,22 @@ function scheduleReconnect() {
   if (!running || reconnectTimer) return;
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
-    connect();
+    void connect();
   }, retryMs);
   retryMs = Math.min(retryMs * 2, MAX_RETRY_MS);
 }
 
-function connect() {
-  const token = useAuthStore.getState().accessToken;
+async function connect() {
+  if (!running || socket || connecting) return;
+  // Connect with a valid token: an expired one is refused (4001) and costs a
+  // refresh plus a second attempt.
+  connecting = true;
+  let token: string | null;
+  try {
+    token = await ensureFreshToken();
+  } finally {
+    connecting = false;
+  }
   if (!running || !token || socket) return;
 
   const ws = new WebSocket(socketUrl());
@@ -104,6 +117,8 @@ function connect() {
     if (event.type === 'pong') return;
     if (event.type === 'ready') {
       retryMs = 1_000;
+      event = { type: 'ready', since: downSince ?? Date.now() };
+      downSince = null;
       useRealtimeStatus.setState({ connected: true });
       if (pingTimer) clearInterval(pingTimer);
       pingTimer = setInterval(() => {
@@ -115,6 +130,7 @@ function connect() {
 
   ws.onclose = async (closeEvent) => {
     if (socket === ws) socket = null;
+    if (downSince === null) downSince = Date.now();
     if (pingTimer) clearInterval(pingTimer);
     pingTimer = null;
     useRealtimeStatus.setState({ connected: false });
@@ -140,7 +156,7 @@ export function startRealtime() {
   if (running) return;
   running = true;
   retryMs = 1_000;
-  connect();
+  void connect();
 }
 
 export function stopRealtime() {
@@ -148,6 +164,7 @@ export function stopRealtime() {
   clearTimers();
   const ws = socket;
   socket = null;
+  if (downSince === null) downSince = Date.now();
   useRealtimeStatus.setState({ connected: false });
   ws?.close();
 }

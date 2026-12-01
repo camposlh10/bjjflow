@@ -15,6 +15,7 @@ import {
   GymRole,
   getGymMembers,
   getGymSuggestions,
+  getJoinRequests,
   getMyGym,
   leaveGym,
   setMyGymRole,
@@ -22,7 +23,7 @@ import {
 import { resolveMediaUrl } from '../../api/posts';
 import BeltVisual, { formatStripes } from '../../components/BeltVisual';
 import { rankBarColorFor } from '../../constants/belts';
-import { t, TranslationKey } from '../../i18n';
+import { t, tf, TranslationKey } from '../../i18n';
 import { GymStackParamList } from '../../navigation/GymNavigator';
 import { makeStyles, palette } from '../../theme/theme';
 import AgendaScreen from './AgendaScreen';
@@ -114,7 +115,11 @@ function NoGymView() {
             {t('gym.none.nearby')}
           </Text>
           {suggestions.data!.map((g) => (
-            <View key={g.id} style={styles.nearbyRow}>
+            <Pressable
+              key={g.id}
+              style={({ pressed }) => [styles.nearbyRow, pressed && { opacity: 0.75 }]}
+              onPress={() => navigation.navigate('GymPreview', { gymId: g.id })}
+              accessibilityRole="button">
               <View style={styles.nearbyAvatar}>
                 <Text style={styles.nearbyAvatarText}>{initialsOf(g.name)}</Text>
               </View>
@@ -126,7 +131,8 @@ function NoGymView() {
                     .join(' · ')}
                 </Text>
               </View>
-            </View>
+              <Icon name="chevron-right" size={20} color={palette.textSecondary} />
+            </Pressable>
           ))}
         </>
       )}
@@ -144,6 +150,8 @@ function GymView({ gym }: { gym: Gym }) {
   const [menuVisible, setMenuVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const staff = gym.role === 'OWNER' || gym.role === 'INSTRUCTOR';
+  const requests = useQuery({ queryKey: ['joinRequests'], queryFn: getJoinRequests, enabled: staff });
+  const pendingCount = requests.data?.length ?? 0;
 
   const copyCode = async () => {
     setMenuVisible(false);
@@ -274,6 +282,19 @@ function GymView({ gym }: { gym: Gym }) {
           <Menu.Item onPress={confirmLeave} title={t('gym.leave.title')} leadingIcon="exit-to-app" />
         </Menu>
       </View>
+
+      {staff && pendingCount > 0 && (
+        <Pressable
+          style={({ pressed }) => [styles.requestsBanner, pressed && { opacity: 0.85 }]}
+          onPress={() => navigation.navigate('JoinRequests')}
+          accessibilityRole="button">
+          <Icon name="account-plus" size={18} color={palette.primary} />
+          <Text style={styles.requestsText}>
+            {pendingCount === 1 ? t('gym.requests.banner.one') : tf('gym.requests.banner.many', { n: pendingCount })}
+          </Text>
+          <Icon name="chevron-right" size={18} color={palette.textSecondary} />
+        </Pressable>
+      )}
 
       {copied && (
         <View style={styles.inviteRow}>
@@ -564,4 +585,16 @@ const styles = makeStyles(() => ({
   memberProgressReady: { backgroundColor: '#16A34A' },
   memberReadyLabel: { color: '#4ADE80', fontWeight: 'bold' },
   graduarLink: { color: palette.primary, fontSize: 11, fontWeight: 'bold' },
+  requestsBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: palette.primary,
+  },
+  requestsText: { flex: 1, color: palette.textPrimary, fontSize: 14, fontWeight: '600' },
 }));

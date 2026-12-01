@@ -47,6 +47,14 @@ public class PushDispatcher {
 
     /** Sends to every registered Expo token of the user. Throws if Expo cannot be reached. */
     public void sendToUser(Long userId, String title, String body) {
+        sendToUser(userId, title, body, null);
+    }
+
+    /**
+     * Same, with the in-app place to open when the notification is tapped
+     * (e.g. "match:12", "conversation:3", "progress").
+     */
+    public void sendToUser(Long userId, String title, String body, String link) {
         if (!enabled || userId == null) {
             return;
         }
@@ -57,9 +65,17 @@ public class PushDispatcher {
         for (int start = 0; start < tokens.size(); start += CHUNK_SIZE) {
             List<String> chunk = tokens.subList(start, Math.min(start + CHUNK_SIZE, tokens.size()));
             List<Map<String, Object>> messages = chunk.stream()
-                    .map(token -> Map.<String, Object>of(
-                            "to", token, "title", title, "body", body == null ? "" : body,
-                            "sound", "default"))
+                    .map(token -> {
+                        Map<String, Object> message = new java.util.HashMap<>();
+                        message.put("to", token);
+                        message.put("title", title);
+                        message.put("body", body == null ? "" : body);
+                        message.put("sound", "default");
+                        if (link != null && !link.isBlank()) {
+                            message.put("data", Map.of("link", link));
+                        }
+                        return message;
+                    })
                     .toList();
             ExpoPushResponse response = restClient.post()
                     .uri(EXPO_PUSH_URL)

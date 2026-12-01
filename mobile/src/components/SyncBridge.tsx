@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { Query, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
@@ -39,14 +39,24 @@ export default function SyncBridge() {
     () =>
       onRealtimeEvent((event) => {
         if (event.type === 'ready') {
-          // (Re)connected: catch up on anything missed while offline.
-          queryClient.invalidateQueries({ queryKey: ['conversations'] });
-          queryClient.invalidateQueries({ queryKey: ['notifications'] });
-          queryClient.invalidateQueries({ queryKey: ['messages'] });
-          queryClient.invalidateQueries({ queryKey: ['matches'] });
-          // Pictures that changed while disconnected: refresh the lists that show people.
-          for (const key of ['communityFeed', 'gymFeed', 'gymMembers', 'ranking', 'matchPosts', 'userProfile']) {
-            queryClient.invalidateQueries({ queryKey: [key] });
+          // (Re)connected: catch up on what may have been missed while the link
+          // was down. Only lists last loaded before that moment, and never one
+          // that is loading right now (restarting it would only delay it).
+          const missed = (query: Query) => query.state.dataUpdatedAt < event.since && query.state.fetchStatus === 'idle';
+          // Messages and alerts, plus pictures that changed meanwhile in the lists that show people.
+          for (const key of [
+            'conversations',
+            'notifications',
+            'messages',
+            'matches',
+            'communityFeed',
+            'gymFeed',
+            'gymMembers',
+            'ranking',
+            'matchPosts',
+            'userProfile',
+          ]) {
+            queryClient.invalidateQueries({ queryKey: [key], predicate: missed });
           }
           void flushOutbox();
         } else if (event.type === 'person') {
@@ -60,8 +70,11 @@ export default function SyncBridge() {
           queryClient.invalidateQueries({ queryKey: ['conversations'] });
         } else if (event.type === 'notification') {
           queryClient.invalidateQueries({ queryKey: ['notifications'] });
-          if (event.link?.startsWith('gym:')) {
+          if (event.link?.startsWith('gym')) {
+            // A post, an approval to join, or a new request to approve.
             queryClient.invalidateQueries({ queryKey: ['gymFeed'] });
+            queryClient.invalidateQueries({ queryKey: ['myGym'] });
+            queryClient.invalidateQueries({ queryKey: ['joinRequests'] });
           }
           // A challenge, a round or a result: the invite popup and match screens refresh.
           if (event.link?.startsWith('match:')) {

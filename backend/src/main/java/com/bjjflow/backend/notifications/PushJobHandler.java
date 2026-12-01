@@ -25,7 +25,8 @@ public class PushJobHandler implements JobHandler {
     @Override
     public void handle(Map<String, Object> payload) {
         pushDispatcher.sendToUser(JobHandler.longArg(payload, "userId"),
-                JobHandler.stringArg(payload, "title"), JobHandler.stringArg(payload, "body"));
+                JobHandler.stringArg(payload, "title"), JobHandler.stringArg(payload, "body"),
+                JobHandler.stringArg(payload, "link"));
     }
 
     /** Waits on Expo's API: no database transaction needed. */

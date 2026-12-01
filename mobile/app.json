@@ -37,6 +37,12 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#E63946"
+        }
+      ],
       "expo-font",
       "expo-secure-store",
       "expo-video",

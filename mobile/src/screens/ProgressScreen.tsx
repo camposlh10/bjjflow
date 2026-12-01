@@ -35,6 +35,7 @@ import {
   summarize,
 } from './progress/progressData';
 import SafeFade from '../components/SafeFade';
+import EditTrainingSheet from '../components/EditTrainingSheet';
 
 type Period = 'week' | 'month' | 'total';
 type IconName = keyof typeof Icon.glyphMap;
@@ -82,6 +83,7 @@ export default function ProgressScreen() {
   const [goalOpen, setGoalOpen] = useState(false);
   const [compOpen, setCompOpen] = useState(false);
   const [showAllJourney, setShowAllJourney] = useState(false);
+  const [editing, setEditing] = useState<CheckInEntry | null>(null);
 
   const today = useMemo(() => new Date(), []);
   const todayIso = todayLocalDate();
@@ -154,7 +156,7 @@ export default function ProgressScreen() {
           </SafeFade>
 
           <SectionHeader title={t('progress.last.title')} />
-          <LastTraining entries={entries} today={today} onPress={openMatTime} />
+          <LastTraining entries={entries} today={today} onEdit={setEditing} />
 
           <NextMilestone total={s.totalCheckIns} />
 
@@ -238,6 +240,7 @@ export default function ProgressScreen() {
           }
         }}
       />
+      <EditTrainingSheet entry={editing} onClose={() => setEditing(null)} />
       <CompetitionModal
         visible={compOpen}
         onClose={() => setCompOpen(false)}
@@ -417,7 +420,15 @@ function Performance({
 }
 
 /** The most recent session: kind, day and length. */
-function LastTraining({ entries, today, onPress }: { entries: CheckInEntry[]; today: Date; onPress: () => void }) {
+function LastTraining({
+  entries,
+  today,
+  onEdit,
+}: {
+  entries: CheckInEntry[];
+  today: Date;
+  onEdit: (entry: CheckInEntry) => void;
+}) {
   const last = [...entries].sort((a, b) => (a.date === b.date ? b.id - a.id : a.date < b.date ? 1 : -1))[0];
   if (!last) {
     return <Text style={styles.muted}>{t('progress.recent.empty')}</Text>;
@@ -431,7 +442,11 @@ function LastTraining({ entries, today, onPress }: { entries: CheckInEntry[]; to
   const pill = type === 'NOGI' ? 'NO-GI' : type === 'OPEN_MAT' ? 'OPEN' : 'GI';
   const tag = SESSION_TAG[type as keyof typeof SESSION_TAG] ?? SESSION_TAG.GI;
   return (
-    <Pressable style={({ pressed }) => [styles.lastRow, pressed && { opacity: 0.8 }]} onPress={onPress} accessibilityRole="button">
+    <Pressable
+      style={({ pressed }) => [styles.lastRow, pressed && { opacity: 0.8 }]}
+      onPress={() => onEdit(last)}
+      accessibilityRole="button"
+      accessibilityHint={t('training.edit.tapToEdit')}>
       <View style={[styles.pill, { backgroundColor: tag.bg }]}>
         <Text style={[styles.pillText, { color: tag.fg }]}>{pill}</Text>
       </View>
@@ -441,7 +456,7 @@ function LastTraining({ entries, today, onPress }: { entries: CheckInEntry[]; to
         </Text>
         <Text style={styles.lastSub}>{sub}</Text>
       </View>
-      <Icon name="chevron-right" size={22} color={palette.textSecondary} />
+      <Icon name="pencil-outline" size={19} color={palette.textSecondary} />
     </Pressable>
   );
 }

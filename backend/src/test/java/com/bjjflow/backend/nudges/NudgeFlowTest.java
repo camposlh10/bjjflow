@@ -126,14 +126,14 @@ class NudgeFlowTest {
                 early.id(), Date.valueOf(tuesday), Timestamp.from(tuesday.atTime(7, 0).atZone(SP).toInstant()));
         nudgeScheduler.runAt(tuesday.atTime(18, 15).atZone(SP).toInstant());
         assertThat(nudge(slipping, tuesday).get("status")).isEqualTo("SENT");
-        verify(pushDispatcher, times(1)).sendToUser(eq(slipping.id()), eq("Hoje é dia de treino"), anyString());
+        verify(pushDispatcher, times(1)).sendToUser(eq(slipping.id()), eq("Hoje é dia de treino"), anyString(), eq("progress"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = ?", Integer.class,
                 slipping.id())).isZero();
 
         // Someone with the same reminder who trained that morning: skipped at send time.
         assertThat(nudge(early, tuesday).get("status")).isEqualTo("SKIPPED");
         assertThat(nudge(early, tuesday).get("skip_reason")).isEqualTo("TRAINED");
-        verify(pushDispatcher, times(1)).sendToUser(eq(slipping.id()), anyString(), anyString());
+        verify(pushDispatcher, times(1)).sendToUser(eq(slipping.id()), anyString(), anyString(), anyString());
     }
 
     @Test

@@ -46,8 +46,49 @@ export const api = axios.create({
   timeout: 8_000,
 });
 
-api.interceptors.request.use((config) => {
+/** When the access token expires (epoch ms), read from the JWT, or null if unreadable. */
+function expiresAt(token: string): number | null {
+  try {
+    const part = token.split('.')[1];
+    const base64 = part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=');
+    const exp = JSON.parse(atob(base64)).exp;
+    return typeof exp === 'number' ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+// Set when a freshly issued token already looks expired: the phone's clock is
+// off, so expiry can't be judged locally and we rely on the 401 path instead.
+let clockUnreliable = false;
+
+function expiresSoon(token: string): boolean {
+  if (clockUnreliable) return false;
+  const at = expiresAt(token);
+  return at !== null && at - Date.now() < 30_000;
+}
+
+/**
+ * Makes sure the access token is valid before using it. Access tokens last
+ * 15 minutes, so after the app has been closed a while every first request
+ * would fail with 401, wait for a refresh and go out again: three trips to the
+ * server before anything shows. Refreshing first makes it one.
+ */
+export async function ensureFreshToken(): Promise<string | null> {
   const token = useAuthStore.getState().accessToken;
+  if (!token || !expiresSoon(token)) return token;
+  try {
+    const fresh = await refreshAccessToken();
+    if (fresh && expiresSoon(fresh)) clockUnreliable = true;
+    return fresh;
+  } catch {
+    // Offline: send the old token; the 401 path tries again later.
+    return token;
+  }
+}
+
+api.interceptors.request.use(async (config) => {
+  const token = config.url?.startsWith('/auth/') ? useAuthStore.getState().accessToken : await ensureFreshToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }

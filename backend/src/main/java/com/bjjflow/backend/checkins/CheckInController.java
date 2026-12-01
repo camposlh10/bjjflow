@@ -37,6 +37,19 @@ public class CheckInController {
         }
     }
 
+    @org.springframework.web.bind.annotation.PutMapping("/api/v1/checkins/{id}")
+    public CheckInDto update(Authentication auth, @org.springframework.web.bind.annotation.PathVariable Long id,
+            @Valid @RequestBody CheckInDtos.UpdateCheckInRequest request) {
+        return checkInService.update(Long.parseLong(auth.getName()), id, request);
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/api/v1/checkins/{id}")
+    public org.springframework.http.ResponseEntity<Void> delete(Authentication auth,
+            @org.springframework.web.bind.annotation.PathVariable Long id) {
+        checkInService.delete(Long.parseLong(auth.getName()), id);
+        return org.springframework.http.ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/api/v1/checkins")
     public List<CheckInDto> list(Authentication auth,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,

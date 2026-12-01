@@ -63,6 +63,29 @@ public class RatingService {
         return gained;
     }
 
+    /**
+     * Takes back a day's training points (and its week's bonus if the week no
+     * longer reaches the goal) when no training is left on that day, e.g. after
+     * a log was deleted or moved.
+     */
+    @Transactional
+    public void revokeTrainingIfUntrained(Long userId, LocalDate date) {
+        Integer left = jdbc.queryForObject("""
+                SELECT (SELECT COUNT(*) FROM check_ins WHERE user_id = ? AND check_date = ?)
+                     + (SELECT COUNT(*) FROM class_attendances WHERE user_id = ? AND class_date = ?
+                          AND status IN ('PRESENT', 'LATE'))
+                """, Integer.class, userId, java.sql.Date.valueOf(date), userId, java.sql.Date.valueOf(date));
+        if (left != null && left > 0) {
+            return;
+        }
+        unrecord(userId, TRAINING, date.toString());
+        LocalDate monday = date.with(DayOfWeek.MONDAY);
+        long days = checkInRepository.countDistinctDays(userId, monday, monday.plusDays(6));
+        if (days < weeklyGoal(userId)) {
+            unrecord(userId, WEEKLY_GOAL, monday.toString());
+        }
+    }
+
     /** Applies a finished match's exchange to both players (once per match). */
     @Transactional
     public void applyMatch(Long matchId, Long userA, int deltaA, Long userB, int deltaB) {
@@ -146,6 +169,18 @@ public class RatingService {
         jdbc.update("UPDATE player_ratings SET rating = rating + ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
                 delta, userId);
         return true;
+    }
+
+    /** Undoes one award, if it was given. */
+    private void unrecord(Long userId, String reason, String refKey) {
+        Integer delta = jdbc.query("SELECT delta FROM rating_events WHERE user_id = ? AND reason = ? AND ref_key = ?",
+                rs -> rs.next() ? rs.getInt(1) : null, userId, reason, refKey);
+        if (delta == null) {
+            return;
+        }
+        jdbc.update("DELETE FROM rating_events WHERE user_id = ? AND reason = ? AND ref_key = ?", userId, reason, refKey);
+        jdbc.update("UPDATE player_ratings SET rating = rating - ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
+                delta, userId);
     }
 
     /** Creates the member's rating row at the starting rating if it isn't there yet. */

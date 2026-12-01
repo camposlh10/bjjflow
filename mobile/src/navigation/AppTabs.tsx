@@ -8,6 +8,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 
 import CheckInSheet from '../components/CheckInSheet';
 import Icon, { type IconName } from '../components/Icon';
+import PushBridge from '../components/PushBridge';
 import RatingBurst from '../components/RatingBurst';
 import ChallengeInvite from '../components/compete/ChallengeInvite';
 import SyncBridge from '../components/SyncBridge';
@@ -153,6 +154,7 @@ export default function AppTabs() {
     <CheckInSheet visible={checkInOpen} onClose={closeCheckIn} />
     <RatingBurst />
     <ChallengeInvite />
+    <PushBridge />
     <SyncBridge />
     </>
   );
