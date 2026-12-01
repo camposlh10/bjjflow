@@ -129,6 +129,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         user: userJson ? (JSON.parse(userJson) as User) : null,
         hydrated: true,
       });
+      // An expired token gets refreshed now, while the saved screens load,
+      // instead of after the first requests fail. Lazy import: the API client
+      // imports this store.
+      if (accessToken && refreshToken) {
+        void import('../api/client').then(({ ensureFreshToken }) => ensureFreshToken());
+      }
     } catch {
       set({ hydrated: true });
     }
