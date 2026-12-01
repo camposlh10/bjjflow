@@ -36,7 +36,16 @@ public class CheckInDtos {
 
     /** {@code pointsEarned}: rating this check-in just earned (0 on a repeat day or a late log). */
     public record CheckInDto(Long id, LocalDate date, String sessionType, Integer durationMinutes, String notes,
-            int pointsEarned) {
+            int pointsEarned, String visibility) {
+    }
+
+    /** Fixing a logged training: every field is replaced. */
+    public record UpdateCheckInRequest(
+            @NotNull LocalDate date,
+            @Size(max = 20) String sessionType,
+            @Min(5) @Max(600) Integer durationMinutes,
+            @Size(max = 500) String notes,
+            @Size(max = 10) String visibility) {
     }
 
     public record StatsResponse(

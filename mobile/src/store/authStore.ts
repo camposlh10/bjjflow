@@ -95,6 +95,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async (options) => {
+    // Stop pushing to this phone for this account (needs the session, so first).
+    await import('../notifications/push').then(({ unregisterPush }) => unregisterPush()).catch(() => undefined);
     const refreshToken = get().refreshToken;
     if (refreshToken && options?.revoke !== false) {
       // End the session server-side too, so the token is useless if it ever leaked.

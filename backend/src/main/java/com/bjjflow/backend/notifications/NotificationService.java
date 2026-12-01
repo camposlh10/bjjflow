@@ -64,6 +64,9 @@ public class NotificationService {
             push.put("userId", userId);
             push.put("title", title);
             push.put("body", body == null ? "" : body);
+            if (payload != null) {
+                push.put("link", payload);
+            }
             jobQueue.enqueue(PushJobHandler.TYPE, push);
         }
         Map<String, Object> event = new HashMap<>();

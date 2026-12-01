@@ -159,6 +159,8 @@ public class NudgeService {
             push.put("userId", userId);
             push.put("title", row.get("title"));
             push.put("body", row.get("body"));
+            // A match reminder opens the match list; the rest open Progresso.
+            push.put("link", NudgePlanner.Kind.MATCH.name().equals(String.valueOf(row.get("kind"))) ? "matches" : "progress");
             jobQueue.enqueue(PushJobHandler.TYPE, push);
             jdbc.update("UPDATE nudges SET status = ?, sent_at = ? WHERE id = ?", SENT, Timestamp.from(now), id);
             sent++;

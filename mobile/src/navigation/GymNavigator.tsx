@@ -25,6 +25,8 @@ import UserProfileScreen from '../screens/UserProfileScreen';
 import SavedPostsScreen from '../screens/gym/SavedPostsScreen';
 import MatchScreen from '../screens/compete/MatchScreen';
 import { palette } from '../theme/theme';
+import GymPreviewScreen from '../screens/gym/GymPreviewScreen';
+import JoinRequestsScreen from '../screens/gym/JoinRequestsScreen';
 
 export type GymStackParamList = {
   GymHome: undefined;
@@ -48,6 +50,8 @@ export type GymStackParamList = {
   StudentManagement: { userId: number };
   GymSettings: undefined;
   Match: { matchId: number };
+  GymPreview: { gymId: number };
+  JoinRequests: undefined;
 };
 
 const Stack = createNativeStackNavigator<GymStackParamList>();
@@ -64,6 +68,8 @@ export default function GymNavigator() {
       }}>
       <Stack.Screen name="GymHome" component={GymHomeScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Match" component={MatchScreen} options={{ title: t('compete.match.title') }} />
+      <Stack.Screen name="GymPreview" component={GymPreviewScreen} options={{ title: t('gym.preview.title') }} />
+      <Stack.Screen name="JoinRequests" component={JoinRequestsScreen} options={{ title: t('gym.requests.title') }} />
       <Stack.Screen name="CreateGym" component={CreateGymScreen} options={{ title: t('gym.create.title') }} />
       <Stack.Screen name="JoinGym" component={JoinGymScreen} options={{ title: t('gym.join.title') }} />
       <Stack.Screen name="CreatePost" component={CreatePostScreen} options={{ title: t('mural.publish') }} />

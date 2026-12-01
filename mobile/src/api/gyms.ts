@@ -262,3 +262,52 @@ export async function decideVerification(
     notes,
   } });
 }
+
+// ---------------------------------------------------------------- joining a gym found in the app
+
+/** What someone outside the gym sees before asking to join. */
+export type GymPreview = {
+  id: number;
+  name: string;
+  city: string | null;
+  description: string | null;
+  logoUrl: string | null;
+  memberCount: number;
+  classCount: number;
+  photoUrls: string[];
+  /** Your latest request: PENDING, DECLINED, or null. */
+  myRequest: 'PENDING' | 'DECLINED' | null;
+  alreadyInAGym: boolean;
+};
+
+export type JoinRequest = {
+  id: number;
+  user: { id: number; displayName: string; username: string | null; avatarUrl: string | null; belt: { slug: string; namePt: string; colorHex: string; stripes: number } | null };
+  city: string | null;
+  message: string | null;
+  createdAt: string | null;
+};
+
+export async function getGymPreview(gymId: number): Promise<GymPreview> {
+  const { data } = await api.get<GymPreview>(`/gyms/${gymId}/preview`);
+  return data;
+}
+
+export async function requestToJoin(gymId: number, message?: string): Promise<GymPreview> {
+  const { data } = await api.post<GymPreview>(`/gyms/${gymId}/join-requests`, { message: message || null });
+  return data;
+}
+
+export async function cancelJoinRequest(gymId: number): Promise<GymPreview> {
+  const { data } = await api.delete<GymPreview>(`/gyms/${gymId}/join-requests/mine`);
+  return data;
+}
+
+export async function getJoinRequests(): Promise<JoinRequest[]> {
+  const { data } = await api.get<JoinRequest[]>('/gyms/me/join-requests');
+  return Array.isArray(data) ? data : [];
+}
+
+export async function decideJoinRequest(requestId: number, approve: boolean): Promise<void> {
+  await api.post(`/gyms/me/join-requests/${requestId}/${approve ? 'approve' : 'decline'}`);
+}

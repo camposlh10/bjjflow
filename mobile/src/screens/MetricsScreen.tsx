@@ -20,6 +20,7 @@ import { t, tf } from '../i18n';
 import { makeStyles, palette } from '../theme/theme';
 import { addDays, hours, iso, mondayOf, monthShort, relativeDay, sessionLabel, shortRange } from './progress/progressData';
 import SafeFade from '../components/SafeFade';
+import EditTrainingSheet from '../components/EditTrainingSheet';
 
 type Range = 7 | 30 | 90 | 365;
 const RANGES: Range[] = [7, 30, 90, 365];
@@ -120,6 +121,7 @@ export default function MetricsScreen() {
   const [range, setRange] = useState<Range>(30);
   const [picking, setPicking] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [editing, setEditing] = useState<CheckInEntry | null>(null);
 
   const today = useMemo(() => new Date(), []);
   const todayIso = todayLocalDate();
@@ -284,12 +286,19 @@ export default function MetricsScreen() {
                 <Text style={styles.empty}>{t('mat.empty')}</Text>
               ) : (
                 sessions.map((e, i) => (
-                  <SafeFade delay={Math.min(i, 10) * 30} offsetY={8} key={e.id} style={styles.session}>
-                    <View style={[styles.legendSwatch, { backgroundColor: KIND_COLORS[e.sessionType === 'NOGI' || e.sessionType === 'OPEN_MAT' ? e.sessionType : 'GI'] }]} />
-                    <Text style={styles.sessionTitle}>
-                      {sessionLabel(e.sessionType)} · {e.durationMinutes ? `${e.durationMinutes} min` : t('mat.noTime')}
-                    </Text>
-                    <Text style={styles.sessionDate}>{relativeDay(e.date, today)}</Text>
+                  <SafeFade delay={Math.min(i, 10) * 30} offsetY={8} key={e.id}>
+                    <Pressable
+                      style={({ pressed }) => [styles.session, pressed && { opacity: 0.75 }]}
+                      onPress={() => setEditing(e)}
+                      accessibilityRole="button"
+                      accessibilityHint={t('training.edit.tapToEdit')}>
+                      <View style={[styles.legendSwatch, { backgroundColor: KIND_COLORS[e.sessionType === 'NOGI' || e.sessionType === 'OPEN_MAT' ? e.sessionType : 'GI'] }]} />
+                      <Text style={styles.sessionTitle} numberOfLines={1}>
+                        {e.notes?.trim() || sessionLabel(e.sessionType)} · {e.durationMinutes ? `${e.durationMinutes} min` : t('mat.noTime')}
+                      </Text>
+                      <Text style={styles.sessionDate}>{relativeDay(e.date, today)}</Text>
+                      <Icon name="pencil-outline" size={15} color={palette.textSecondary} />
+                    </Pressable>
                   </SafeFade>
                 ))
               ))}
@@ -298,6 +307,7 @@ export default function MetricsScreen() {
         )}
       </ScrollView>
 
+      <EditTrainingSheet entry={editing} onClose={() => setEditing(null)} />
       <Modal visible={picking} transparent animationType="fade" onRequestClose={() => setPicking(false)}>
         <Pressable style={styles.backdrop} onPress={() => setPicking(false)}>
           <View style={styles.sheet}>

@@ -34,6 +34,7 @@ public class CheckInService {
     private final UserEventService userEventService;
     private final SubmissionLogRepository submissionLogRepository;
     private final RatingService ratingService;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Transactional
     public CheckInDto create(Long userId, CreateCheckInRequest request) {
@@ -87,7 +88,87 @@ public class CheckInService {
 
     private static CheckInDto toDto(CheckIn checkIn, int pointsEarned) {
         return new CheckInDto(checkIn.getId(), checkIn.getCheckDate(), checkIn.getSessionType(),
-                checkIn.getDurationMinutes(), checkIn.getNotes(), pointsEarned);
+                checkIn.getDurationMinutes(), checkIn.getNotes(), pointsEarned, checkIn.getVisibility());
+    }
+
+    /**
+     * Fixes a logged training. Moving it to another day re-reads the streak and
+     * the rating: the old day loses its points if nothing else was trained then,
+     * and the new day earns them under the usual rules.
+     */
+    @Transactional
+    public CheckInDto update(Long userId, Long checkInId, CheckInDtos.UpdateCheckInRequest request) {
+        CheckIn checkIn = requireOwn(userId, checkInId);
+        LocalDate today = LocalDate.now();
+        if (request.date().isAfter(today)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "FUTURE_DATE", "Cannot check in for a future date");
+        }
+        if (request.date().isBefore(today.minusDays(30)) && !request.date().equals(checkIn.getCheckDate())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "DATE_TOO_OLD", "Check-in date is too far in the past");
+        }
+        LocalDate oldDate = checkIn.getCheckDate();
+        checkIn.setCheckDate(request.date());
+        checkIn.setSessionType(request.sessionType());
+        checkIn.setDurationMinutes(request.durationMinutes());
+        checkIn.setNotes(blankToNull(request.notes()));
+        checkIn.setVisibility(normalizeVisibility(request.visibility()));
+        checkInRepository.saveAndFlush(checkIn);
+        int points = 0;
+        if (!oldDate.equals(request.date())) {
+            jdbc.update("UPDATE submission_logs SET occurred_at = ? WHERE check_in_id = ?",
+                    java.sql.Date.valueOf(request.date()), checkInId);
+            ratingService.revokeTrainingIfUntrained(userId, oldDate);
+            points = ratingService.awardTraining(userId, request.date());
+            recomputeStreak(userId);
+        }
+        return toDto(checkIn, points);
+    }
+
+    /**
+     * Deletes a logged training with its likes, comments and submissions (pain
+     * entries stay in the history, unlinked). The streak is re-read and the day
+     * loses its rating if nothing else was trained then.
+     */
+    @Transactional
+    public void delete(Long userId, Long checkInId) {
+        CheckIn checkIn = requireOwn(userId, checkInId);
+        LocalDate date = checkIn.getCheckDate();
+        jdbc.update("DELETE FROM check_in_likes WHERE check_in_id = ?", checkInId);
+        jdbc.update("DELETE FROM check_in_comments WHERE check_in_id = ?", checkInId);
+        jdbc.update("DELETE FROM submission_logs WHERE check_in_id = ?", checkInId);
+        jdbc.update("UPDATE pain_logs SET check_in_id = NULL WHERE check_in_id = ?", checkInId);
+        checkInRepository.delete(checkIn);
+        checkInRepository.flush();
+        ratingService.revokeTrainingIfUntrained(userId, date);
+        recomputeStreak(userId);
+    }
+
+    private CheckIn requireOwn(Long userId, Long checkInId) {
+        return checkInRepository.findById(checkInId)
+                .filter(c -> c.getUserId().equals(userId))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CHECKIN_NOT_FOUND", "Training not found"));
+    }
+
+    /** Current and longest runs of consecutive training days, from scratch. */
+    private void recomputeStreak(Long userId) {
+        User user = userRepository.findById(userId).orElse(null);
+        if (user == null) {
+            return;
+        }
+        List<LocalDate> dates = new ArrayList<>(checkInRepository.distinctCheckDates(userId));
+        dates.sort(null);
+        int longest = 0;
+        int run = 0;
+        LocalDate previous = null;
+        for (LocalDate d : dates) {
+            run = previous != null && previous.plusDays(1).equals(d) ? run + 1 : 1;
+            longest = Math.max(longest, run);
+            previous = d;
+        }
+        user.setCurrentStreak(run);
+        user.setLongestStreak(longest);
+        user.setLastCheckInDate(previous);
+        userRepository.save(user);
     }
 
     /** Defaults to PRIVATE; only an explicit "PUBLIC" shares the session to the feed. */

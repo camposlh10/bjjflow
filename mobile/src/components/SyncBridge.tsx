@@ -60,8 +60,11 @@ export default function SyncBridge() {
           queryClient.invalidateQueries({ queryKey: ['conversations'] });
         } else if (event.type === 'notification') {
           queryClient.invalidateQueries({ queryKey: ['notifications'] });
-          if (event.link?.startsWith('gym:')) {
+          if (event.link?.startsWith('gym')) {
+            // A post, an approval to join, or a new request to approve.
             queryClient.invalidateQueries({ queryKey: ['gymFeed'] });
+            queryClient.invalidateQueries({ queryKey: ['myGym'] });
+            queryClient.invalidateQueries({ queryKey: ['joinRequests'] });
           }
           // A challenge, a round or a result: the invite popup and match screens refresh.
           if (event.link?.startsWith('match:')) {

@@ -67,7 +67,28 @@ export type CheckInEntry = {
   sessionType: string | null;
   durationMinutes: number | null;
   notes: string | null;
+  /** PUBLIC or PRIVATE (absent from older servers). */
+  visibility?: Visibility;
 };
+
+export type UpdateCheckInPayload = {
+  date: string;
+  sessionType?: string;
+  durationMinutes?: number;
+  notes?: string;
+  visibility?: Visibility;
+};
+
+/** Fixes a logged training (online only: the streak and rating are recalculated). */
+export async function updateCheckIn(id: number, payload: UpdateCheckInPayload): Promise<CheckInEntry> {
+  const { data } = await api.put<CheckInEntry>(`/checkins/${id}`, payload);
+  return data;
+}
+
+/** Deletes a logged training, its likes, comments and submissions. */
+export async function deleteCheckIn(id: number): Promise<void> {
+  await api.delete(`/checkins/${id}`);
+}
 
 /** Sessions between two local dates (inclusive), oldest first. */
 export async function listCheckIns(from: string, to: string): Promise<CheckInEntry[]> {
