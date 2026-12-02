@@ -20,6 +20,8 @@ type Props = {
   style?: StyleProp<TextStyle>;
   /** Line weight in px at any size. */
   strokeWidth?: number;
+  /** Colour inside the line icon's outline (e.g. a soft tint); overrides the filled variants. */
+  fill?: string;
   /** Makes the icon tappable (with a comfortable touch area). */
   onPress?: () => void;
 };
@@ -187,7 +189,7 @@ export function Icon({ onPress, ...props }: Props) {
   );
 }
 
-function Glyph({ name, size = 24, color = '#fff', style, strokeWidth = ICON_STROKE }: Omit<Props, 'onPress'>) {
+function Glyph({ name, size = 24, color = '#fff', style, strokeWidth = ICON_STROKE, fill }: Omit<Props, 'onPress'>) {
   const Line = MAP[name];
   if (!Line) {
     return <MaterialCommunityIcons name={name} size={size} color={color} style={style} />;
@@ -199,7 +201,7 @@ function Glyph({ name, size = 24, color = '#fff', style, strokeWidth = ICON_STRO
       color={color}
       strokeWidth={strokeWidth}
       absoluteStrokeWidth
-      fill={FILLED.has(name) ? color : 'none'}
+      fill={fill ?? (FILLED.has(name) ? color : 'none')}
       style={flat as ComponentProps<LucideIcon>['style']}
     />
   );

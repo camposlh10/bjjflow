@@ -6,7 +6,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Tex
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { todayLocalDate } from '../api/checkins';
+import { getStats, todayLocalDate } from '../api/checkins';
 import { MatchPost, getMatches, getMatchPosts } from '../api/compete';
 import { AgendaOccurrence, getAgenda } from '../api/classes';
 import { FeedItem, FeedScope, getCommunityFeed } from '../api/feed';
@@ -15,7 +15,9 @@ import { getHome } from '../api/home';
 import { getNotifications } from '../api/notifications';
 import { Post, getFeedPage } from '../api/posts';
 import { SearchUser, getUserProfile, searchUsers } from '../api/users';
+import BrandMark from '../components/BrandMark';
 import { ArrowLink, Avatar, CheckInPost, GymPost, HighlightCard } from '../components/CommunityFeed';
+import HomeCarousel from '../components/HomeCarousel';
 import Icon, { type IconName } from '../components/Icon';
 import { TrainingCardSkeleton } from '../components/Skeleton';
 import { MatchCard } from '../components/compete/MatchParts';
@@ -57,12 +59,12 @@ function headline(content: string): string {
 }
 
 /**
- * Início = Comunidade. Header (avatar, search, messages, notifications), then
- * "Em destaque" from the user's gym (today's next class, upcoming open mats and
- * pinned notices), then two feeds: "Seguindo" (sessions by people you follow,
- * mixed with your gym's posts) and "Minha academia" (the gym wall).
- * The streak / quick check-in card that used to open this screen now lives at
- * the top of Progresso.
+ * Início = Comunidade. Top bar (log a training, search, the FLOW mark,
+ * messages, notifications), then a carousel you swipe through (your streak,
+ * this week, competing), "Em destaque" from the user's gym (today's next class,
+ * upcoming open mats and pinned notices), then two feeds: "Seguindo" (sessions
+ * by people you follow, mixed with your gym's posts) and "Minha academia" (the
+ * gym wall).
  */
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -106,6 +108,7 @@ export default function HomeScreen() {
     queryFn: () => getUserProfile(user!.id),
     enabled: !!user?.id && partsReady,
   });
+  const stats = useQuery({ queryKey: ['stats'], queryFn: getStats, enabled: partsReady });
   const today = todayLocalDate();
   const until = addDays(today, HIGHLIGHT_DAYS - 1);
   const agenda = useQuery({
@@ -262,6 +265,7 @@ export default function HomeScreen() {
   const refresh = () => {
     feed.refetch();
     home.refetch();
+    stats.refetch();
     matches.refetch();
     matchPosts.refetch();
     if (hasGym) {
@@ -277,50 +281,51 @@ export default function HomeScreen() {
 
   const HeaderBar = (
     <View style={styles.head}>
-      <Pressable
-        onPress={() => navigation.getParent()?.navigate('Profile')}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={t('tabs.profile')}>
-        <Avatar name={user?.displayName ?? ''} url={avatarUrl} size={44} />
-      </Pressable>
-      <Text style={styles.title} numberOfLines={1}>
-        {t('community.title')}
-      </Text>
-      <Pressable
-        style={styles.iconBtn}
-        onPress={() => navigation.navigate('Compete')}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={t('compete.title')}>
-        <Icon name="trophy" size={24} color={palette.textPrimary} />
-        {(matches.data?.incoming.length ?? 0) > 0 && <View style={styles.bellDot} />}
-      </Pressable>
-      <Pressable
-        style={styles.iconBtn}
-        onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={t('feed.search')}>
-        <Icon name={searchOpen ? 'close' : 'magnify'} size={25} color={palette.textPrimary} />
-      </Pressable>
-      <Pressable
-        style={styles.iconBtn}
-        onPress={() => navigation.navigate('Direct')}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={t('feed.messages')}>
-        <Icon name="message-outline" size={24} color={palette.textPrimary} />
-      </Pressable>
-      <Pressable
-        style={styles.iconBtn}
-        onPress={() => navigation.navigate('NotificationCenter')}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={t('feed.notifications')}>
-        <Icon name="bell-outline" size={25} color={palette.textPrimary} />
-        {unread > 0 && <View style={styles.bellDot} />}
-      </Pressable>
+      <View style={styles.headSide}>
+        <Pressable
+          style={styles.iconBtn}
+          onPress={openCheckIn}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={t('home.logTraining')}>
+          <Icon name="plus" size={24} color={palette.textPrimary} />
+        </Pressable>
+        <Pressable
+          style={styles.iconBtn}
+          onPress={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={t('feed.search')}>
+          <Icon name={searchOpen ? 'close' : 'magnify'} size={22} color={palette.textPrimary} />
+        </Pressable>
+      </View>
+      <View style={styles.brand} accessibilityRole="header" accessibilityLabel="BJJ Flow">
+        <BrandMark size={20} />
+        <Text style={styles.brandText}>FLOW</Text>
+      </View>
+      <View style={[styles.headSide, styles.headSideEnd]}>
+        <Pressable
+          style={styles.iconBtn}
+          onPress={() => navigation.navigate('Direct')}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={t('feed.messages')}>
+          <Icon name="message-outline" size={22} color={palette.textPrimary} />
+        </Pressable>
+        <Pressable
+          style={styles.iconBtn}
+          onPress={() => navigation.navigate('NotificationCenter')}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={t('feed.notifications')}>
+          <Icon name="bell-outline" size={23} color={palette.textPrimary} />
+          {unread > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
     </View>
   );
 
@@ -376,6 +381,14 @@ export default function HomeScreen() {
   const Header = (
     <View>
       {HeaderBar}
+
+      <HomeCarousel
+        stats={stats.data}
+        matches={matches.data}
+        inset={18}
+        onOpenProgress={() => navigation.getParent()?.navigate('Progress')}
+        onOpenCompete={() => navigation.navigate('Compete')}
+      />
 
       {highlights.length > 0 && (
         <>
@@ -559,20 +572,35 @@ export default function HomeScreen() {
 const styles = makeStyles(() => ({
   container: { flex: 1, backgroundColor: palette.background },
   content: { paddingHorizontal: 18, paddingBottom: 32, flexGrow: 1 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: 2, marginBottom: 18 },
-  title: { flex: 1, color: palette.textPrimary, fontSize: 22, fontWeight: 'bold', marginLeft: 10 },
-  iconBtn: { width: 34, height: 42, alignItems: 'center', justifyContent: 'center' },
-  bellDot: {
+  head: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
+  headSide: { flex: 1, flexDirection: 'row', gap: 10 },
+  headSideEnd: { justifyContent: 'flex-end' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  brandText: { color: palette.textPrimary, fontSize: 22, fontWeight: '900', letterSpacing: 2 },
+  iconBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: palette.outline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badge: {
     position: 'absolute',
-    top: 7,
-    right: 6,
-    width: 9,
-    height: 9,
-    borderRadius: 5,
+    top: -5,
+    right: -5,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 4,
     backgroundColor: palette.primary,
-    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
     borderColor: palette.background,
   },
+  badgeText: { color: palette.onPrimary, fontSize: 10, fontWeight: 'bold' },
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   section: { color: palette.textPrimary, fontSize: 19, fontWeight: 'bold' },
   seeAll: { color: palette.primary, fontSize: 14, fontWeight: '600' },
