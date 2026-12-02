@@ -15,42 +15,42 @@ import { CardSkeleton } from '../Skeleton';
  * line of the past 12 weeks under them, then the streak with this month's calendar.
  */
 
-const WEEKS = 12;
+export const WEEKS = 12;
 const TYPES = ['GI', 'NOGI', 'OPEN_MAT'] as const;
-type Filter = 'ALL' | (typeof TYPES)[number];
+export type Filter = 'ALL' | (typeof TYPES)[number];
 
 /** YYYY-MM-DD of a local date. */
-function iso(d: Date): string {
+export function iso(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function mondayOf(d: Date): Date {
+export function mondayOf(d: Date): Date {
   const m = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   m.setDate(m.getDate() - ((m.getDay() + 6) % 7));
   return m;
 }
 
-function addDays(d: Date, n: number): Date {
+export function addDays(d: Date, n: number): Date {
   const x = new Date(d);
   x.setDate(x.getDate() + n);
   return x;
 }
 
-function months(): string[] {
+export function months(): string[] {
   return t('profile.progress.months').split(',');
 }
 
 /** "1h 30m", "45m", "0m". */
-function formatTime(minutes: number): string {
+export function formatTime(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   if (h === 0) return `${m}m`;
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
-type Week = { start: Date; sessions: number; minutes: number; days: number };
+export type Week = { start: Date; sessions: number; minutes: number; days: number };
 
-function buildWeeks(days: TrainingDay[], filter: Filter, thisMonday: Date): Week[] {
+export function buildWeeks(days: TrainingDay[], filter: Filter, thisMonday: Date): Week[] {
   const weeks: Week[] = Array.from({ length: WEEKS }, (_, i) => ({
     start: addDays(thisMonday, (i - (WEEKS - 1)) * 7),
     sessions: 0,
@@ -81,12 +81,15 @@ export default function ProfileProgress({
   userId,
   streak,
   onOpenMonth,
+  onShare,
 }: {
   userId: number;
   /** Days in a row, from the profile. */
   streak: number;
   /** "Este mês ›": the full calendar (your own Progresso tab). */
   onOpenMonth?: () => void;
+  /** Your own profile: share a picture of your progress. */
+  onShare?: () => void;
 }) {
   const today = new Date();
   const thisMonday = mondayOf(today);
@@ -110,13 +113,13 @@ export default function ProfileProgress({
   const list = days.data ?? [];
   return (
     <View style={{ gap: 14 }}>
-      <WeekCard days={list} thisMonday={thisMonday} />
+      <WeekCard days={list} thisMonday={thisMonday} onShare={onShare} />
       <StreakCard days={list} streak={streak} today={today} onOpenMonth={onOpenMonth} />
     </View>
   );
 }
 
-function WeekCard({ days, thisMonday }: { days: TrainingDay[]; thisMonday: Date }) {
+function WeekCard({ days, thisMonday, onShare }: { days: TrainingDay[]; thisMonday: Date; onShare?: () => void }) {
   const [filter, setFilter] = useState<Filter>('ALL');
   const [selected, setSelected] = useState(WEEKS - 1);
   const types = TYPES.filter((ty) => days.some((d) => d.sessionType === ty));
@@ -155,7 +158,14 @@ function WeekCard({ days, thisMonday }: { days: TrainingDay[]; thisMonday: Date 
         </View>
       )}
 
-      <Text style={styles.cardTitle}>{title}</Text>
+      <View style={styles.titleRow}>
+        <Text style={styles.cardTitle}>{title}</Text>
+        {onShare && (
+          <Pressable onPress={onShare} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('share.title')}>
+            <Icon name="share-outline" size={20} color={palette.textSecondary} />
+          </Pressable>
+        )}
+      </View>
       <View style={styles.stats}>
         <Stat label={t('home.week.sessions')} value={String(week.sessions)} />
         <Stat label={t('profile.progress.time')} value={formatTime(week.minutes)} />
@@ -371,6 +381,7 @@ const styles = makeStyles(() => ({
   chipText: { color: palette.textPrimary, fontSize: 13, fontWeight: '600' },
   chipTextOn: { color: palette.primary },
   cardTitle: { color: palette.textPrimary, fontSize: 17, fontWeight: 'bold' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stats: { flexDirection: 'row', gap: 22, marginTop: 12, marginBottom: 18 },
   stat: { gap: 2 },
   statLabel: { color: palette.textSecondary, fontSize: 12 },

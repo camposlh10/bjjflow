@@ -36,6 +36,7 @@ import { TRAINING_MILESTONES, WEEK_MILESTONES, milestoneProgress, nextMilestone 
 import { t, tf } from '../i18n';
 import { useAuthStore } from '../store/authStore';
 import { useCheckInSheet } from '../store/checkInSheetStore';
+import { useShareCard } from '../store/shareCardStore';
 import { makeStyles, palette } from '../theme/theme';
 import { formatMonthYear } from '../utils/time';
 import VersusCard from '../components/compete/VersusCard';
@@ -137,6 +138,7 @@ export default function UserProfileScreen() {
   const [tab, setTab] = useState<ProfileTab>('progress');
   const insets = useSafeAreaInsets();
   const openCheckIn = useCheckInSheet((s) => s.open);
+  const shareProgress = useShareCard((s) => s.shareProgress);
 
   const follow = useMutation({
     mutationFn: () => (profile.data?.isFollowing ? unfollowUser(targetId) : followUser(targetId)),
@@ -367,6 +369,7 @@ export default function UserProfileScreen() {
             userId={p.id}
             streak={m.currentStreak}
             onOpenMonth={p.isMe && isOwnProfileTab ? () => navigation.getParent()?.navigate('Progress') : undefined}
+            onShare={p.isMe ? shareProgress : undefined}
           />
         </View>
       )}
