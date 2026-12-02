@@ -1,5 +1,7 @@
 package com.bjjflow.backend.compete;
 
+import org.springframework.cache.annotation.Cacheable;
+import com.bjjflow.backend.config.CacheConfig;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,6 +45,7 @@ public class RankingService {
     private final RatingService ratingService;
     private final Players players;
 
+    @Cacheable(cacheNames = CacheConfig.COMPETE_RANKING, key = "#me + ':' + #scope")
     @Transactional(readOnly = true)
     public RankingDto ranking(Long me, String scope) {
         Instant now = Instant.now();

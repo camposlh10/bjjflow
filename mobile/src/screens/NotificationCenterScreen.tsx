@@ -4,7 +4,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 
 import {
   NotificationItem,
@@ -18,6 +18,7 @@ import {
 import { t, type TranslationKey } from '../i18n';
 import type { HomeStackParamList } from '../navigation/HomeNavigator';
 import { makeStyles, palette } from '../theme/theme';
+import { RowSkeleton, ScreenSkeleton, SkeletonList } from '../components/Skeleton';
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
@@ -89,7 +90,11 @@ export default function NotificationCenterScreen() {
   };
 
   if (isLoading && !data) {
-    return <ActivityIndicator style={{ marginTop: 48 }} color={palette.primary} />;
+    return (
+      <ScreenSkeleton>
+        <SkeletonList count={8}>{() => <RowSkeleton />}</SkeletonList>
+      </ScreenSkeleton>
+    );
   }
 
   // Defensive: a failed request or an unexpected response shape must never crash

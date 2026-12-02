@@ -39,6 +39,7 @@ import { renderRichText } from '../../utils/richText';
 import { formatDateTime, timeAgo } from '../../utils/time';
 import { isQueued } from '../../offline/write';
 import { useAuthStore } from '../../store/authStore';
+import { PostCardSkeleton, RowSkeleton, ScreenSkeleton, SkeletonList } from '../../components/Skeleton';
 
 type Props = NativeStackScreenProps<GymStackParamList, 'PostDetail'>;
 
@@ -141,9 +142,10 @@ export default function PostDetailScreen({ route }: Props) {
 
   if (post.isLoading || !post.data) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <ScreenSkeleton>
+        <PostCardSkeleton />
+        <SkeletonList count={3}>{() => <RowSkeleton avatar={34} />}</SkeletonList>
+      </ScreenSkeleton>
     );
   }
 
@@ -187,7 +189,11 @@ export default function PostDetailScreen({ route }: Props) {
         />
       </View>
 
-      {comments.isLoading && <ActivityIndicator style={{ marginVertical: 16 }} />}
+      {comments.isLoading && (
+        <SkeletonList count={3} style={{ marginVertical: 12 }}>
+          {() => <RowSkeleton avatar={34} />}
+        </SkeletonList>
+      )}
     </View>
   );
 

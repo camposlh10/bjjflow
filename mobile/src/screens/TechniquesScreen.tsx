@@ -4,7 +4,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Text, TextInput } from 'react-native-paper';
+import { Text, TextInput } from 'react-native-paper';
 
 import { resolveMediaUrl } from '../api/posts';
 import {
@@ -19,6 +19,7 @@ import { CATEGORY_COLORS, DIFFICULTY_LABELS, categoryLabel } from '../constants/
 import { t } from '../i18n';
 import type { ProgressStackParamList } from '../navigation/ProgressNavigator';
 import { makeStyles, palette } from '../theme/theme';
+import { CardSkeleton, SkeletonList } from '../components/Skeleton';
 
 type Nav = NativeStackNavigationProp<ProgressStackParamList>;
 const FAV = '__FAV__';
@@ -96,7 +97,9 @@ export default function TechniquesScreen() {
           </ScrollView>
 
           {list.isLoading || (category === FAV && favorites.isLoading) ? (
-            <ActivityIndicator style={{ marginTop: 32 }} color={palette.primary} />
+            <SkeletonList count={6} gap={10} style={{ marginTop: 16 }}>
+              {() => <CardSkeleton height={64} radius={14} />}
+            </SkeletonList>
           ) : items.length === 0 ? (
             <Text style={styles.empty}>{t('techniques.empty')}</Text>
           ) : (
@@ -146,7 +149,9 @@ export default function TechniquesScreen() {
             </ScrollView>
           )}
           {personal.isLoading ? (
-            <ActivityIndicator style={{ marginTop: 32 }} color={palette.primary} />
+            <SkeletonList count={6} gap={10} style={{ marginTop: 16 }}>
+              {() => <CardSkeleton height={64} radius={14} />}
+            </SkeletonList>
           ) : mineData.length === 0 ? (
             <Text style={styles.empty}>{t('techniques.mine.empty')}</Text>
           ) : (

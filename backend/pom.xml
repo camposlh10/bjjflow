@@ -80,6 +80,16 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-websocket</artifactId>
 		</dependency>
+		<!-- Response cache for the heaviest reads (stats, rankings), kept in Redis
+		     when REDIS_URL is set. Without it the cache is off. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-cache</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis</artifactId>
+		</dependency>
 		<!-- S3-compatible object storage (Cloudflare R2 / AWS S3) for media. -->
 		<dependency>
 			<groupId>software.amazon.awssdk</groupId>

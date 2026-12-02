@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ComponentProps, useEffect, useState } from 'react';
 import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Text, TextInput } from 'react-native-paper';
+import { Button, Text, TextInput } from 'react-native-paper';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { WebView } from 'react-native-webview';
 
@@ -19,6 +19,7 @@ import { t, tf } from '../../i18n';
 import { GymStackParamList } from '../../navigation/GymNavigator';
 import { makeStyles, palette } from '../../theme/theme';
 import { formatMonthYear, formatShortDateTime } from '../../utils/time';
+import { GymHeaderSkeleton, RowSkeleton, ScreenSkeleton, SkeletonList } from '../../components/Skeleton';
 
 type Nav = NativeStackNavigationProp<GymStackParamList>;
 type IconName = ComponentProps<typeof Icon>['name'];
@@ -189,7 +190,7 @@ function ReviewsSection() {
     <>
       <Text style={styles.sectionTitle}>{t('gymProfile.reviews')}</Text>
       <View style={styles.card}>
-        {reviews.isLoading && <ActivityIndicator />}
+        {reviews.isLoading && <SkeletonList count={2}>{() => <RowSkeleton avatar={34} />}</SkeletonList>}
         {reviews.isError && <Text style={styles.contactText}>{apiErrorMessage(reviews.error)}</Text>}
 
         {data && (
@@ -307,9 +308,9 @@ export default function GymProfileScreen() {
 
   if (gym.isLoading || !gym.data) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <ScreenSkeleton padded={false}>
+        <GymHeaderSkeleton />
+      </ScreenSkeleton>
     );
   }
 

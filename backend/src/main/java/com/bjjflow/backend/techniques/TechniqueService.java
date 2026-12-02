@@ -1,5 +1,7 @@
 package com.bjjflow.backend.techniques;
 
+import org.springframework.cache.annotation.Cacheable;
+import com.bjjflow.backend.config.CacheConfig;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -42,6 +44,7 @@ public class TechniqueService {
         return new TechniqueListDto(categories(), items);
     }
 
+    @Cacheable(cacheNames = CacheConfig.TECHNIQUE_CATEGORIES, key = "'all'")
     @Transactional(readOnly = true)
     public List<CategoryDto> categories() {
         return techniqueRepository.categoryCounts().stream()

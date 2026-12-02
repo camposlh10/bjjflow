@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
 
@@ -12,6 +12,7 @@ import { RankingWithMine } from '../../components/compete/RankingList';
 import { t } from '../../i18n';
 import { makeStyles, palette } from '../../theme/theme';
 import SafeFade from '../../components/SafeFade';
+import { CardSkeleton, SkeletonList } from '../../components/Skeleton';
 
 type Tab = 'ranking' | 'matches';
 
@@ -90,7 +91,11 @@ export default function CompeteScreen({ route, navigation }: Props) {
       contentContainerStyle={[styles.pad, { paddingBottom: 32 }]}
       refreshControl={<RefreshControl refreshing={matches.isRefetching} onRefresh={() => matches.refetch()} tintColor={palette.primary} />}>
       {Tabs}
-      {matches.isLoading && <ActivityIndicator style={{ marginTop: 28 }} color={palette.primary} />}
+      {matches.isLoading && (
+        <SkeletonList count={4} gap={10} style={{ marginTop: 18 }}>
+          {() => <CardSkeleton height={84} />}
+        </SkeletonList>
+      )}
       {empty && (
         <View style={styles.empty}>
           <Icon name="karate" size={40} color={palette.surfaceVariant} />

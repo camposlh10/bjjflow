@@ -21,6 +21,17 @@ spring:
       maximum-pool-size: ${DB_POOL_SIZE:10}
       # Fail fast instead of queueing requests behind an exhausted pool.
       connection-timeout: 5000
+  # Response cache (see CacheConfig). Production: APP_CACHE_TYPE=redis plus
+  # REDIS_URL from the Redis service. Unset = no cache, every read hits the DB.
+  cache:
+    type: ${APP_CACHE_TYPE:none}
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
+      # A slow or missing Redis must not hold requests: give up fast and read
+      # the database instead.
+      timeout: 500ms
+      connect-timeout: 1s
 
 server:
   # 8090: Apache (httpd) occupies 8080 and Expo's Metro bundler owns 8081 on the
@@ -43,6 +54,11 @@ management:
         # Only health is reachable over HTTP. Add metrics/prometheus here once a
         # monitoring destination is chosen (and lock the endpoint down).
         include: health
+  health:
+    redis:
+      # Redis is only a cache: the API works without it, so it must never make
+      # the service look down to the platform's health check.
+      enabled: false
   endpoint:
     health:
       probes:

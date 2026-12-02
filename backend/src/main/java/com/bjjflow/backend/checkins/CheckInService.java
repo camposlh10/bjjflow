@@ -1,5 +1,8 @@
 package com.bjjflow.backend.checkins;
 
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import com.bjjflow.backend.config.CacheConfig;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -36,6 +39,7 @@ public class CheckInService {
     private final RatingService ratingService;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
+    @CacheEvict(cacheNames = CacheConfig.STATS, key = CacheConfig.STATS_KEY)
     @Transactional
     public CheckInDto create(Long userId, CreateCheckInRequest request) {
         String clientId = blankToNull(request.clientId());
@@ -96,6 +100,7 @@ public class CheckInService {
      * the rating: the old day loses its points if nothing else was trained then,
      * and the new day earns them under the usual rules.
      */
+    @CacheEvict(cacheNames = CacheConfig.STATS, key = CacheConfig.STATS_KEY)
     @Transactional
     public CheckInDto update(Long userId, Long checkInId, CheckInDtos.UpdateCheckInRequest request) {
         CheckIn checkIn = requireOwn(userId, checkInId);
@@ -129,6 +134,7 @@ public class CheckInService {
      * entries stay in the history, unlinked). The streak is re-read and the day
      * loses its rating if nothing else was trained then.
      */
+    @CacheEvict(cacheNames = CacheConfig.STATS, key = CacheConfig.STATS_KEY)
     @Transactional
     public void delete(Long userId, Long checkInId) {
         CheckIn checkIn = requireOwn(userId, checkInId);
@@ -214,6 +220,7 @@ public class CheckInService {
      * keeps the daily streak), without creating a duplicate when they already
      * logged that day. Used by the Agenda class check-in / attendance flow.
      */
+    @CacheEvict(cacheNames = CacheConfig.STATS, key = CacheConfig.STATS_KEY)
     @Transactional
     public void ensureDailyCheckIn(Long userId, LocalDate date) {
         if (checkInRepository.existsByUserIdAndCheckDate(userId, date)) {
@@ -251,6 +258,7 @@ public class CheckInService {
         return checkIns.stream().mapToInt(c -> c.durationMinutes() == null ? 0 : c.durationMinutes()).sum();
     }
 
+    @CacheEvict(cacheNames = CacheConfig.STATS, key = CacheConfig.STATS_KEY)
     @Transactional
     public void setWeeklyGoal(Long userId, int weeklyGoal) {
         User user = userRepository.findById(userId)
@@ -266,6 +274,7 @@ public class CheckInService {
                 .toList();
     }
 
+    @Cacheable(cacheNames = CacheConfig.STATS, key = CacheConfig.STATS_KEY)
     @Transactional(readOnly = true)
     public StatsResponse stats(Long userId) {
         User user = userRepository.findById(userId)

@@ -4,7 +4,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { Alert, FlatList, Image, Linking, Pressable, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Text } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 
 import { apiErrorMessage } from '../../api/auth';
 import { Gym } from '../../api/gyms';
@@ -13,6 +13,7 @@ import { resolveMediaUrl } from '../../api/posts';
 import { t, tf } from '../../i18n';
 import { GymStackParamList } from '../../navigation/GymNavigator';
 import { makeStyles, palette } from '../../theme/theme';
+import { ProductGridSkeleton, ScreenSkeleton } from '../../components/Skeleton';
 
 type Nav = NativeStackNavigationProp<GymStackParamList>;
 
@@ -48,9 +49,9 @@ export default function MercadoScreen({ gym }: { gym: Gym }) {
 
   if (products.isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <ScreenSkeleton>
+        <ProductGridSkeleton count={6} />
+      </ScreenSkeleton>
     );
   }
 
