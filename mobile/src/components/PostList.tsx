@@ -1,7 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ReactElement } from 'react';
-import { ActivityIndicator, RefreshControl, Text } from 'react-native';
+import { RefreshControl, Text, View } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 
 import { Gym } from '../api/gyms';
@@ -12,6 +12,7 @@ import { downloadPostMedia } from '../utils/download';
 import PostCard from './PostCard';
 import { usePostActions } from './usePostActions';
 import SafeFade from './SafeFade';
+import { PostCardSkeleton } from './Skeleton';
 
 type Nav = NativeStackNavigationProp<GymStackParamList>;
 
@@ -66,7 +67,13 @@ export default function PostList({
       }
       onEndReached={onEndReached}
       onEndReachedThreshold={0.5}
-      ListFooterComponent={loadingMore ? <ActivityIndicator style={styles.footer} color={palette.primary} /> : null}
+      ListFooterComponent={
+        loadingMore ? (
+          <View style={styles.footer}>
+            <PostCardSkeleton image={false} />
+          </View>
+        ) : null
+      }
       ListEmptyComponent={<Text style={styles.empty}>{emptyText}</Text>}
       renderItem={({ item }: { item: Post }) => (
         <SafeFade duration={300} offsetY={10}>

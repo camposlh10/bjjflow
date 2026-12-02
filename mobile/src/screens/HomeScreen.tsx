@@ -1,8 +1,8 @@
-import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,7 +19,7 @@ import BrandMark from '../components/BrandMark';
 import { ArrowLink, Avatar, CheckInPost, GymPost, HighlightCard } from '../components/CommunityFeed';
 import HomeCarousel from '../components/HomeCarousel';
 import Icon, { type IconName } from '../components/Icon';
-import { TrainingCardSkeleton } from '../components/Skeleton';
+import { FeedPostSkeleton, FeedSkeleton, PostCardSkeleton, SkeletonList } from '../components/Skeleton';
 import { MatchCard } from '../components/compete/MatchParts';
 import MatchPostCard from '../components/compete/MatchPostCard';
 import { useCompeteActions } from '../components/compete/useCompete';
@@ -75,6 +75,14 @@ export default function HomeScreen() {
   const [tab, setTab] = useState<FeedTab>('following');
   const [scope, setScope] = useState<FeedScope>('following');
   const [searchOpen, setSearchOpen] = useState(false);
+  // The profile's search button sends people here with search open.
+  const route = useRoute<RouteProp<HomeStackParamList, 'HomeMain'>>();
+  useEffect(() => {
+    if (route.params?.search) {
+      setSearchOpen(true);
+      navigation.setParams({ search: undefined });
+    }
+  }, [route.params?.search, navigation]);
   const [query, setQuery] = useState('');
   const q = query.trim();
   const searching = searchOpen && q.length >= 2;
@@ -479,10 +487,13 @@ export default function HomeScreen() {
   );
 
   const Empty = loading ? (
-    <View style={{ gap: 12, marginTop: 12 }}>
-      <TrainingCardSkeleton />
-      <TrainingCardSkeleton />
-    </View>
+    tab === 'gym' ? (
+      <SkeletonList count={3} gap={12} style={{ marginTop: 12 }}>
+        {(i) => <PostCardSkeleton image={i === 0} />}
+      </SkeletonList>
+    ) : (
+      <FeedSkeleton count={3} />
+    )
   ) : tab === 'gym' ? (
     <View style={styles.center}>
       <Icon name="town-hall" size={40} color={palette.surfaceVariant} />
@@ -510,7 +521,7 @@ export default function HomeScreen() {
 
   // Under "Seguindo", once both feeds are exhausted, point to the whole community.
   const Footer = loadingMore ? (
-    <ActivityIndicator style={{ marginVertical: 16 }} color={palette.primary} />
+    <FeedPostSkeleton photo={false} />
   ) : tab === 'following' && scope === 'following' && rows.length > 0 && !feed.hasNextPage && !gymFeed.hasNextPage ? (
     <View style={styles.footer}>
       <ArrowLink label={t('community.following.seeAll')} onPress={() => setScope('all')} />

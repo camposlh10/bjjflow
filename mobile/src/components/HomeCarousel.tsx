@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { Text } from 'react-native-paper';
 
 import type { Stats } from '../api/checkins';
@@ -8,6 +8,7 @@ import { t, tf } from '../i18n';
 import { makeStyles, palette } from '../theme/theme';
 import Icon, { type IconName } from './Icon';
 import Skeleton from './Skeleton';
+import { useShareCard } from '../store/shareCardStore';
 
 type Props = {
   stats: Stats | undefined;
@@ -89,15 +90,7 @@ function StreakPage({ stats }: { stats: Stats | undefined }) {
   const streak = stats?.currentStreak ?? 0;
   const done = Array.isArray(stats?.weekDays) ? stats!.weekDays : [];
 
-  const share = () =>
-    Share.share({
-      message:
-        streak > 0
-          ? streak === 1
-            ? t('home.streak.shareText.one')
-            : tf('home.streak.shareText.many', { n: streak })
-          : t('home.streak.shareText.none'),
-    }).catch(() => undefined);
+  const share = useShareCard((s) => s.shareProgress);
 
   return (
     <View>

@@ -1,11 +1,11 @@
 import Icon from '../components/Icon';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { ComponentProps, useLayoutEffect, useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { Button, IconButton, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { apiErrorMessage } from '../api/auth';
 import { TimelineItem } from '../api/activity';
@@ -23,7 +23,9 @@ import {
 import { submissionStyle } from '../constants/submissions';
 import BeltVisual, { formatStripes } from '../components/BeltVisual';
 import ImageLightbox from '../components/ImageLightbox';
-import Skeleton from '../components/Skeleton';
+import Skeleton, { CardSkeleton } from '../components/Skeleton';
+import ProfileActivities from '../components/profile/ProfileActivities';
+import ProfileProgress from '../components/profile/ProfileProgress';
 import MedalVisual from '../components/MedalVisual';
 import MetricRing from '../components/MetricRing';
 import { ADULT_BELTS, KIDS_BELTS, beltBySlug, maxStripesFor, rankBarColorFor } from '../constants/belts';
@@ -33,6 +35,8 @@ import { competitionStyle } from '../constants/competitions';
 import { TRAINING_MILESTONES, WEEK_MILESTONES, milestoneProgress, nextMilestone } from '../constants/milestones';
 import { t, tf } from '../i18n';
 import { useAuthStore } from '../store/authStore';
+import { useCheckInSheet } from '../store/checkInSheetStore';
+import { useShareCard } from '../store/shareCardStore';
 import { makeStyles, palette } from '../theme/theme';
 import { formatMonthYear } from '../utils/time';
 import VersusCard from '../components/compete/VersusCard';
@@ -87,14 +91,21 @@ function ProBadge() {
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+/** Round outlined button of the profile's top bar (matches the Início top bar). */
+function RoundButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
-    </View>
+    <Pressable style={styles.roundBtn} onPress={onPress} hitSlop={4} accessibilityRole="button" accessibilityLabel={label}>
+      <Icon name={icon} size={22} color={palette.textPrimary} />
+    </Pressable>
   );
 }
+
+type ProfileTab = 'progress' | 'activities' | 'more';
+const TABS: { key: ProfileTab; icon: IconName; label: () => string }[] = [
+  { key: 'progress', icon: 'chart-box-outline', label: () => t('profile.tab.progress') },
+  { key: 'activities', icon: 'pulse', label: () => t('profile.tab.activities') },
+  { key: 'more', icon: 'menu', label: () => t('profile.tab.more') },
+];
 
 export default function UserProfileScreen() {
   const navigation = useNavigation<any>();
@@ -124,6 +135,10 @@ export default function UserProfileScreen() {
   const [photoIndex, setPhotoIndex] = useState<number | null>(null);
   const [photosExpanded, setPhotosExpanded] = useState(false);
   const [journeyExpanded, setJourneyExpanded] = useState(false);
+  const [tab, setTab] = useState<ProfileTab>('progress');
+  const insets = useSafeAreaInsets();
+  const openCheckIn = useCheckInSheet((s) => s.open);
+  const shareProgress = useShareCard((s) => s.shareProgress);
 
   const follow = useMutation({
     mutationFn: () => (profile.data?.isFollowing ? unfollowUser(targetId) : followUser(targetId)),
@@ -147,44 +162,31 @@ export default function UserProfileScreen() {
     onError: (e) => Alert.alert(apiErrorMessage(e)),
   });
 
-  // Only on the Profile tab root (no userId param): a home shortcut (left) to the
-  // Início tab and a gear (right) opening Settings in this stack. Skipped when your
-  // own profile is pushed from another stack (e.g. Comunidade), which lacks Settings
-  // and where replacing the back button would trap the user.
+  // On the Profile tab root (no userId param) the screen draws its own top bar, Strava
+  // style: log a training on the left, search and Settings on the right. Your own profile
+  // pushed from another stack (e.g. Comunidade) keeps the normal header with its back button.
   const isOwnProfileTab = route.params?.userId == null && (profile.data?.isMe ?? true);
   useLayoutEffect(() => {
-    if (!isOwnProfileTab) return;
-    navigation.setOptions({
-      headerLeft: () => (
-        <IconButton
-          icon="home-variant-outline"
-          iconColor={palette.textPrimary}
-          size={24}
-          onPress={() => navigation.navigate('Home')}
-          accessibilityLabel={t('tabs.home')}
-        />
-      ),
-      headerRight: () => (
-        <IconButton
-          icon="cog-outline"
-          iconColor={palette.textPrimary}
-          size={22}
-          onPress={() => navigation.navigate('Settings')}
-          accessibilityLabel={t('settings.title')}
-        />
-      ),
-    });
+    if (isOwnProfileTab) navigation.setOptions({ headerShown: false });
   }, [navigation, isOwnProfileTab]);
 
   if (profile.isLoading || !profile.data) {
     return (
-      <View style={styles.skeletonWrap}>
-        <Skeleton height={110} radius={0} style={styles.skeletonBanner} />
-        <Skeleton width={84} height={84} radius={42} style={{ marginTop: 64 }} />
-        <Skeleton width="50%" height={20} style={{ marginTop: 14 }} />
-        <Skeleton width="35%" height={12} style={{ marginTop: 8 }} />
-        <Skeleton height={56} radius={14} style={{ marginTop: 24 }} />
-        <Skeleton height={120} radius={14} style={{ marginTop: 14 }} />
+      <View style={[styles.skeletonWrap, isOwnProfileTab && { paddingTop: insets.top + 64 }]}>
+        <View style={styles.idRow}>
+          <Skeleton width={76} height={76} radius={38} />
+          <View style={{ flex: 1, gap: 8 }}>
+            <Skeleton width="70%" height={20} />
+            <Skeleton width="35%" height={12} />
+          </View>
+        </View>
+        <Skeleton width="45%" height={12} style={{ marginBottom: 14 }} />
+        <View style={styles.actionRow}>
+          <Skeleton height={38} radius={19} style={{ flex: 1 }} />
+          <Skeleton height={38} radius={19} style={{ flex: 1 }} />
+        </View>
+        <Skeleton height={44} radius={8} style={{ marginBottom: 16 }} />
+        <CardSkeleton height={300} />
       </View>
     );
   }
@@ -218,100 +220,118 @@ export default function UserProfileScreen() {
 
   const timeline = Array.isArray(journey.data?.timeline) ? journey.data.timeline : [];
 
+  const shareProfile = () =>
+    Share.share({
+      message: p.username
+        ? tf('profile.share.text', { name: p.displayName, username: p.username })
+        : tf('profile.share.textNoUser', { name: p.displayName }),
+    }).catch(() => undefined);
+
   return (
-    <ScrollView showsVerticalScrollIndicator={false} style={styles.container} contentContainerStyle={styles.content}>
-      {p.bannerUrl ? (
-        <Image source={{ uri: resolveMediaUrl(p.bannerUrl) }} style={styles.banner} resizeMode="cover" />
-      ) : (
-        <LinearGradient colors={[`${accent}2E`, palette.background]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={styles.banner} />
+    <ScrollView
+      showsVerticalScrollIndicator={false}
+      style={styles.container}
+      contentContainerStyle={[styles.content, isOwnProfileTab && { paddingTop: insets.top + 8 }]}>
+      {isOwnProfileTab && (
+        <View style={styles.topBar}>
+          <RoundButton icon="plus" label={t('home.logTraining')} onPress={openCheckIn} />
+          <View style={styles.topBarEnd}>
+            <RoundButton
+              icon="magnify"
+              label={t('feed.search')}
+              onPress={() => navigation.navigate('Home', { screen: 'HomeMain', params: { search: true } })}
+            />
+            <RoundButton icon="cog-outline" label={t('settings.title')} onPress={() => navigation.navigate('Settings')} />
+          </View>
+        </View>
       )}
 
-      {/* Header */}
-      <View style={styles.header}>
+      {p.bannerUrl ? (
+        <Image source={{ uri: resolveMediaUrl(p.bannerUrl) }} style={styles.banner} resizeMode="cover" />
+      ) : null}
+
+      {/* Identity: avatar, name, trainings */}
+      <View style={styles.idRow}>
         <Pressable onPress={() => p.avatarUrl && setLightAvatar(true)} disabled={!p.avatarUrl}>
           {p.avatarUrl ? (
             <Image source={{ uri: resolveMediaUrl(p.avatarUrl) }} style={styles.avatar} resizeMode="cover" />
           ) : (
-            <View style={[styles.avatar, styles.avatarFallback]}>
+            <View style={[styles.avatar, styles.avatarFallback, { backgroundColor: accent }]}>
               <Text style={styles.avatarText}>{initialsOf(p.displayName)}</Text>
             </View>
           )}
         </Pressable>
-        <View style={styles.nameRow}>
-          <Text variant="titleLarge" style={styles.name} numberOfLines={1}>
-            {p.displayName}
-          </Text>
-          {p.pro && <ProBadge />}
-        </View>
-        {p.username ? (
-          <Text style={styles.handle}>
-            @{p.username}
+        <View style={styles.idText}>
+          <View style={styles.nameRow}>
+            <Text style={styles.name} numberOfLines={2}>
+              {p.displayName}
+            </Text>
+            {p.pro && <ProBadge />}
+          </View>
+          <Text style={styles.subline} numberOfLines={1}>
+            {m.trainings === 1 ? t('profile.trainings.one') : tf('profile.trainings.many', { n: m.trainings })}
+            {p.username ? `  ·  @${p.username}` : ''}
             {countryFlag(p.country) ? `  ${countryFlag(p.country)}` : ''}
           </Text>
-        ) : null}
-        <View style={styles.subRow}>
           {p.belt && (
-            <View style={styles.beltMini}>
-              <BeltVisual color={p.belt.colorHex} rankBarColor={rankBarColorFor(p.belt.slug)} stripes={p.belt.stripes} height={11} />
+            <View style={styles.beltLine}>
+              <View style={styles.beltMini}>
+                <BeltVisual color={p.belt.colorHex} rankBarColor={rankBarColorFor(p.belt.slug)} stripes={p.belt.stripes} height={10} />
+              </View>
+              <Text style={styles.beltLineText} numberOfLines={1}>
+                {p.belt.namePt}
+              </Text>
             </View>
           )}
-          <Text style={styles.since}>{tf('profile.since', { date: formatMonthYear(p.joinedAt) })}</Text>
         </View>
-        {(p.favoriteArt || p.city || p.state) && (
-          <View style={styles.metaChips}>
-            {p.favoriteArt && (
-              <View style={styles.metaChip}>
-                <Icon name={martialArtIcon(p.favoriteArt)} size={13} color={palette.textSecondary} />
-                <Text style={styles.metaChipText}>{martialArtLabel(p.favoriteArt)}</Text>
-              </View>
-            )}
-            {(p.city || p.state) && (
-              <View style={styles.metaChip}>
-                <Icon name="map-marker-outline" size={13} color={palette.textSecondary} />
-                <Text style={styles.metaChipText}>{[p.city, p.state].filter(Boolean).join(', ')}</Text>
-              </View>
-            )}
-          </View>
+      </View>
+
+      <Text style={styles.follows}>
+        <Text style={styles.followsNum}>{p.followers}</Text>{' '}
+        {p.followers === 1 ? t('profile.followers.one') : t('profile.followers.many')}
+        {'   •   '}
+        <Text style={styles.followsNum}>{p.following}</Text> {t('profile.followingLower')}
+      </Text>
+
+      {/* Two pill buttons: edit / share for you, follow / message for someone else */}
+      <View style={styles.actionRow}>
+        {p.isMe ? (
+          <>
+            <Pressable style={styles.pill} onPress={() => navigation.navigate('EditUserProfile')} accessibilityRole="button">
+              <Text style={styles.pillText}>{t('profile.edit')}</Text>
+            </Pressable>
+            <Pressable style={styles.pill} onPress={shareProfile} accessibilityRole="button">
+              <Text style={styles.pillText}>{t('profile.share')}</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Pressable
+              style={[styles.pill, !p.isFollowing && styles.pillPrimary]}
+              onPress={() => follow.mutate()}
+              disabled={follow.isPending}
+              accessibilityRole="button"
+              accessibilityState={{ busy: follow.isPending }}>
+              <Text style={[styles.pillText, !p.isFollowing && styles.pillTextPrimary]}>
+                {p.isFollowing ? t('profile.following') : t('profile.follow')}
+              </Text>
+            </Pressable>
+            <Pressable
+              style={styles.pill}
+              accessibilityRole="button"
+              onPress={() =>
+                navigation.navigate('Conversation', {
+                  userId: p.id,
+                  title: p.displayName,
+                  username: p.username,
+                  avatarUrl: p.avatarUrl,
+                })
+              }>
+              <Text style={styles.pillText}>{t('profile.message')}</Text>
+            </Pressable>
+          </>
         )}
       </View>
-
-      {/* Stats row (Instagram-style) */}
-      <View style={styles.statsRow}>
-        <Stat value={p.followers} label={t('profile.stats.followers')} />
-        <Stat value={p.following} label={t('profile.stats.following')} />
-        <Stat value={m.trainings} label={t('profile.stats.trainings')} />
-      </View>
-
-      {/* Action row — follow/message only when viewing someone else */}
-      {!p.isMe && (
-        <View style={styles.actionRow}>
-          <Button
-            mode={p.isFollowing ? 'outlined' : 'contained'}
-            icon={p.isFollowing ? 'account-check' : 'account-plus'}
-            style={styles.actionFlex}
-            loading={follow.isPending}
-            disabled={follow.isPending}
-            onPress={() => follow.mutate()}>
-            {p.isFollowing ? t('profile.following') : t('profile.follow')}
-          </Button>
-          <Button
-            mode="outlined"
-            icon="message-outline"
-            style={styles.actionFlex}
-            onPress={() =>
-              navigation.navigate('Conversation', {
-                userId: p.id,
-                title: p.displayName,
-                username: p.username,
-                avatarUrl: p.avatarUrl,
-              })
-            }>
-            {t('profile.message')}
-          </Button>
-        </View>
-      )}
-
-      {!p.isMe && <VersusCard userId={p.id} onOpenMatch={(match) => navigation.navigate('Match', { matchId: match.id })} />}
 
       {canGraduate && (
         <Button
@@ -323,12 +343,74 @@ export default function UserProfileScreen() {
         </Button>
       )}
 
+      {/* Tabs */}
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {TABS.map((x) => {
+          const on = tab === x.key;
+          return (
+            <Pressable
+              key={x.key}
+              style={styles.tab}
+              onPress={() => setTab(x.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}>
+              <Icon name={x.icon} size={22} color={on ? palette.textPrimary : palette.textSecondary} />
+              <Text style={[styles.tabText, on && styles.tabTextOn]}>{x.label()}</Text>
+              <View style={[styles.tabLine, on && styles.tabLineOn]} />
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {tab === 'progress' && (
+        <View style={styles.tabBody}>
+          {!p.isMe && <VersusCard userId={p.id} onOpenMatch={(match) => navigation.navigate('Match', { matchId: match.id })} />}
+          <ProfileProgress
+            userId={p.id}
+            streak={m.currentStreak}
+            onOpenMonth={p.isMe && isOwnProfileTab ? () => navigation.getParent()?.navigate('Progress') : undefined}
+            onShare={p.isMe ? shareProgress : undefined}
+          />
+        </View>
+      )}
+
+      {tab === 'activities' && (
+        <View style={styles.tabBody}>
+          <ProfileActivities
+            userId={p.id}
+            isMe={p.isMe}
+            onOpen={(item) => navigation.navigate('FeedComments', { item })}
+            onLog={openCheckIn}
+          />
+        </View>
+      )}
+
+      {tab === 'more' && (
+        <View>
       {/* Bio */}
       {p.bio ? (
         <Text style={styles.bio}>{p.bio}</Text>
       ) : p.isMe ? (
         <Text style={styles.bioEmpty}>{t('profile.bio.empty')}</Text>
       ) : null}
+      <View style={styles.metaChips}>
+        {p.favoriteArt && (
+          <View style={styles.metaChip}>
+            <Icon name={martialArtIcon(p.favoriteArt)} size={13} color={palette.textSecondary} />
+            <Text style={styles.metaChipText}>{martialArtLabel(p.favoriteArt)}</Text>
+          </View>
+        )}
+        {(p.city || p.state) && (
+          <View style={styles.metaChip}>
+            <Icon name="map-marker-outline" size={13} color={palette.textSecondary} />
+            <Text style={styles.metaChipText}>{[p.city, p.state].filter(Boolean).join(', ')}</Text>
+          </View>
+        )}
+        <View style={styles.metaChip}>
+          <Icon name="calendar-blank-outline" size={13} color={palette.textSecondary} />
+          <Text style={styles.metaChipText}>{tf('profile.since', { date: formatMonthYear(p.joinedAt) })}</Text>
+        </View>
+      </View>
 
       {/* Metrics — athlete-style rings */}
       <Text style={styles.sectionTitle}>{t('profile.metrics')}</Text>
@@ -537,15 +619,7 @@ export default function UserProfileScreen() {
         )}
       </View>
 
-      {p.isMe && (
-        <Button
-          mode="contained"
-          icon="pencil"
-          style={styles.editBottomBtn}
-          contentStyle={styles.actionContent}
-          onPress={() => navigation.navigate('EditUserProfile')}>
-          {t('profile.edit')}
-        </Button>
+        </View>
       )}
 
       <ImageLightbox urls={p.photos.map((ph) => ph.url)} index={photoIndex} onClose={() => setPhotoIndex(null)} />
@@ -615,17 +689,28 @@ export default function UserProfileScreen() {
 const styles = makeStyles(() => ({
   container: { flex: 1, backgroundColor: palette.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.background },
-  skeletonWrap: { flex: 1, backgroundColor: palette.background, paddingHorizontal: 20, alignItems: 'center' },
-  skeletonBanner: { position: 'absolute', top: 0, left: 0, right: 0 },
-  content: { padding: 20, paddingBottom: 40 },
+  skeletonWrap: { flex: 1, backgroundColor: palette.background, padding: 18 },
+  content: { padding: 18, paddingBottom: 40 },
   muted: { color: palette.textSecondary, fontSize: 13 },
-  banner: { position: 'absolute', top: 0, left: 0, right: 0, height: 110 },
-  header: { alignItems: 'center', marginTop: 16, marginBottom: 14 },
-  avatar: { width: 92, height: 92, borderRadius: 46, marginBottom: 10, borderWidth: 3, borderColor: palette.background },
-  avatarFallback: { backgroundColor: palette.surfaceVariant, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: palette.textPrimary, fontWeight: 'bold', fontSize: 30 },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  topBarEnd: { flexDirection: 'row', gap: 10 },
+  roundBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: palette.outline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  banner: { width: '100%', height: 110, borderRadius: 14, marginBottom: 14, backgroundColor: palette.surfaceVariant },
+  idRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 14 },
+  idText: { flex: 1, gap: 3 },
+  avatar: { width: 76, height: 76, borderRadius: 38 },
+  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#fff', fontWeight: 'bold', fontSize: 28 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { color: palette.textPrimary, fontWeight: 'bold', flexShrink: 1 },
+  name: { color: palette.textPrimary, fontWeight: 'bold', fontSize: 22, flexShrink: 1 },
   proBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -636,29 +721,42 @@ const styles = makeStyles(() => ({
     paddingVertical: 2,
   },
   proText: { color: '#0D0D10', fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
-  handle: { color: palette.textSecondary, fontSize: 12, marginTop: 3 },
-  subRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
-  beltMini: { width: 38 },
-  since: { color: palette.textSecondary, fontSize: 12 },
-  metaChips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 },
+  subline: { color: palette.textSecondary, fontSize: 14 },
+  beltLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 },
+  beltMini: { width: 34 },
+  beltLineText: { color: palette.textSecondary, fontSize: 12, textTransform: 'capitalize', flexShrink: 1 },
+  follows: { color: palette.textSecondary, fontSize: 14, marginBottom: 14 },
+  followsNum: { color: palette.textPrimary, fontWeight: 'bold' },
+  metaChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 18 },
   metaChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: palette.surface, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   metaChipText: { color: palette.textSecondary, fontSize: 12, fontWeight: '600' },
-  statsRow: {
+  actionContent: { paddingVertical: 5 },
+  actionRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  pill: {
+    flex: 1,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: palette.outline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pillPrimary: { backgroundColor: palette.primary, borderColor: palette.primary },
+  pillText: { color: palette.textPrimary, fontSize: 14, fontWeight: 'bold' },
+  pillTextPrimary: { color: '#fff' },
+  tabs: {
     flexDirection: 'row',
-    paddingVertical: 14,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: -18,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: palette.outline,
     marginBottom: 16,
   },
-  stat: { flex: 1, alignItems: 'center' },
-  statValue: { color: palette.textPrimary, fontSize: 20, fontWeight: 'bold' },
-  statLabel: { color: palette.textSecondary, fontSize: 11, marginTop: 2 },
-  actionBtn: { marginBottom: 16 },
-  actionContent: { paddingVertical: 5 },
-  actionRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  actionFlex: { flex: 1 },
-  editBottomBtn: { marginTop: 8, marginBottom: 4 },
+  tab: { flex: 1, alignItems: 'center', gap: 4, paddingTop: 4 },
+  tabText: { color: palette.textSecondary, fontSize: 13, fontWeight: '600' },
+  tabTextOn: { color: palette.textPrimary, fontWeight: 'bold' },
+  tabLine: { alignSelf: 'stretch', marginHorizontal: 14, height: 3, borderRadius: 2, marginTop: 6 },
+  tabLineOn: { backgroundColor: palette.primary },
+  tabBody: { gap: 14 },
   seeMore: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -669,7 +767,7 @@ const styles = makeStyles(() => ({
   },
   seeMoreInline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingTop: 8 },
   seeMoreText: { color: palette.primary, fontSize: 12, fontWeight: '600' },
-  graduarBtn: { marginTop: -6, marginBottom: 16, borderRadius: 12 },
+  graduarBtn: { marginTop: -4, marginBottom: 16, borderRadius: 12 },
   bio: { color: '#E4E4E7', fontSize: 13, lineHeight: 19, marginBottom: 16 },
   bioEmpty: { color: palette.textSecondary, fontSize: 13, fontStyle: 'italic', marginBottom: 16 },
   sectionTitle: { color: palette.textPrimary, fontSize: 13, fontWeight: 'bold', marginBottom: 10 },

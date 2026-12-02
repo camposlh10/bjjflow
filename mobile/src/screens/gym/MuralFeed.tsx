@@ -3,11 +3,12 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, IconButton } from 'react-native-paper';
+import { Button, IconButton } from 'react-native-paper';
 
 import { Gym } from '../../api/gyms';
 import { Post, getFeedPage } from '../../api/posts';
 import PostList from '../../components/PostList';
+import { PostCardSkeleton, SkeletonList } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { GymStackParamList } from '../../navigation/GymNavigator';
 import { makeStyles, palette } from '../../theme/theme';
@@ -40,9 +41,9 @@ export default function MuralFeed({ gym }: { gym: Gym }) {
 
   if (feed.isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <SkeletonList count={3} gap={12}>
+        {(i) => <PostCardSkeleton image={i === 0} />}
+      </SkeletonList>
     );
   }
 
@@ -83,7 +84,6 @@ export default function MuralFeed({ gym }: { gym: Gym }) {
 }
 
 const styles = makeStyles(() => ({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 40 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 18 },
   publish: { flex: 1, borderRadius: 10 },
   publishContent: { paddingVertical: 4 },

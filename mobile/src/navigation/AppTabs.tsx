@@ -10,6 +10,7 @@ import CheckInSheet from '../components/CheckInSheet';
 import Icon, { type IconName } from '../components/Icon';
 import PushBridge from '../components/PushBridge';
 import RatingBurst from '../components/RatingBurst';
+import ShareCardSheet from '../components/share/ShareCardSheet';
 import ChallengeInvite from '../components/compete/ChallengeInvite';
 import SyncBridge from '../components/SyncBridge';
 import SyncStatus from '../components/SyncStatus';
@@ -153,6 +154,7 @@ export default function AppTabs() {
     </Tab.Navigator>
     <CheckInSheet visible={checkInOpen} onClose={closeCheckIn} />
     <RatingBurst />
+    <ShareCardSheet />
     <ChallengeInvite />
     <PushBridge />
     <SyncBridge />

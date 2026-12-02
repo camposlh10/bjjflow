@@ -14,6 +14,8 @@ import { t, tf } from '../i18n';
 import { makeStyles, palette } from '../theme/theme';
 import { todayLocalDate } from '../api/checkins';
 import { timeAgo, trainingDayLabel } from '../utils/time';
+import { useAuthStore } from '../store/authStore';
+import { useShareCard } from '../store/shareCardStore';
 
 function initialsOf(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -94,7 +96,13 @@ export function useFeedItemActions(item: FeedItem) {
     },
   });
 
+  const meId = useAuthStore((s) => s.user?.id);
+  const shareTraining = useShareCard((s) => s.shareTraining);
   const onShare = async () => {
+    if (item.author.id === meId) {
+      shareTraining(item);
+      return;
+    }
     try {
       const result = await Share.share({
         message: tf('feed.share.message', { name: item.author.displayName.split(' ')[0] }),

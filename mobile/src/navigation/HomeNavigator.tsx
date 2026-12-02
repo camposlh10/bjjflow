@@ -25,7 +25,8 @@ export type ConversationParams = {
 
 /** Início: today + the community feed, and everything reached from it (people, messages, notifications). */
 export type HomeStackParamList = {
-  HomeMain: undefined;
+  /** search: open the people search (the profile's search button lands here). */
+  HomeMain: { search?: boolean } | undefined;
   FeedComments: { item: FeedItem };
   UserProfile: { userId?: number } | undefined;
   EditUserProfile: undefined;

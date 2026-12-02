@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DimensionValue, StyleProp, View, ViewStyle, useWindowDimensions } from 'react-native';
+import { DimensionValue, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -136,6 +136,52 @@ export function TrainingCardSkeleton() {
   );
 }
 
+/**
+ * A post in the Início feed, drawn flat like the real one: author with belt and time,
+ * the session line, a few words, an optional photo, "Ver treino" and the actions,
+ * over a divider.
+ */
+export function FeedPostSkeleton({ photo = true }: { photo?: boolean }) {
+  return (
+    <View style={styles.feedPost}>
+      <View style={styles.row}>
+        <Skeleton width={44} height={44} radius={22} />
+        <View style={styles.lines}>
+          <Skeleton width="46%" height={15} />
+          <View style={[styles.row, { gap: 8 }]}>
+            <Skeleton width={34} height={9} radius={2} />
+            <Skeleton width="24%" height={11} />
+          </View>
+        </View>
+      </View>
+      <Skeleton width="34%" height={12} />
+      <View style={{ gap: 7 }}>
+        <Skeleton width="90%" height={13} />
+        <Skeleton width="64%" height={13} />
+      </View>
+      {photo && <Skeleton height={210} radius={12} />}
+      <Skeleton width={92} height={13} />
+      <View style={styles.row}>
+        <Skeleton width={44} height={20} radius={10} />
+        <Skeleton width={44} height={20} radius={10} />
+        <View style={{ flex: 1 }} />
+        <Skeleton width={22} height={20} radius={10} />
+      </View>
+    </View>
+  );
+}
+
+/** Several feed posts, alternating with and without a photo. */
+export function FeedSkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <View>
+      {Array.from({ length: count }, (_, i) => (
+        <FeedPostSkeleton key={i} photo={i % 2 === 0} />
+      ))}
+    </View>
+  );
+}
+
 /** A gym wall post: author, a few lines of text and room for a photo. */
 export function PostCardSkeleton({ image = true }: { image?: boolean }) {
   return (
@@ -251,6 +297,12 @@ const styles = makeStyles(() => ({
   shine: { position: 'absolute', top: 0, bottom: 0, left: 0, width: BAND },
   fill: { flex: 1 },
   card: { backgroundColor: palette.surface, borderRadius: 16, padding: 16, gap: 12 },
+  feedPost: {
+    gap: 12,
+    paddingVertical: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: palette.surfaceVariant,
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   lines: { flex: 1, gap: 7 },
   screen: { flex: 1, backgroundColor: palette.background, gap: 14 },
