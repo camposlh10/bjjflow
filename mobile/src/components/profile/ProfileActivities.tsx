@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
 import { FeedItem, getUserFeed } from '../../api/feed';
@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 import { makeStyles, palette } from '../../theme/theme';
 import { CheckInPost } from '../CommunityFeed';
 import Icon from '../Icon';
-import { SkeletonList, TrainingCardSkeleton } from '../Skeleton';
+import { FeedPostSkeleton, FeedSkeleton } from '../Skeleton';
 
 /** The Treinos tab of a profile: the person's public sessions, newest first. */
 export default function ProfileActivities({
@@ -31,7 +31,7 @@ export default function ProfileActivities({
   });
 
   if (feed.isLoading) {
-    return <SkeletonList count={2}>{() => <TrainingCardSkeleton />}</SkeletonList>;
+    return <FeedSkeleton count={2} />;
   }
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
   if (items.length === 0) {
@@ -55,7 +55,7 @@ export default function ProfileActivities({
       ))}
       {feed.hasNextPage &&
         (feed.isFetchingNextPage ? (
-          <ActivityIndicator color={palette.primary} style={{ marginVertical: 12 }} />
+          <FeedPostSkeleton photo={false} />
         ) : (
           <Pressable style={styles.more} onPress={() => feed.fetchNextPage()} accessibilityRole="button">
             <Text style={styles.moreText}>{t('profile.seeMore')}</Text>
