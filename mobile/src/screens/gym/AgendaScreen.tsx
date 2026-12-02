@@ -4,7 +4,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Text } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 
 import { todayLocalDate } from '../../api/checkins';
 import { AgendaOccurrence, SESSION_LABEL, getAgenda } from '../../api/classes';
@@ -14,6 +14,7 @@ import { t, tf } from '../../i18n';
 import { GymStackParamList } from '../../navigation/GymNavigator';
 import { makeStyles, palette } from '../../theme/theme';
 import { dayHeader } from '../../utils/time';
+import { ClassRowSkeleton, ScreenSkeleton, SkeletonList } from '../../components/Skeleton';
 
 type Nav = NativeStackNavigationProp<GymStackParamList>;
 
@@ -113,9 +114,11 @@ export default function AgendaScreen({ gym }: { gym: Gym }) {
 
   if (agenda.isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <ScreenSkeleton>
+        <SkeletonList count={6} gap={10}>
+          {() => <ClassRowSkeleton />}
+        </SkeletonList>
+      </ScreenSkeleton>
     );
   }
 

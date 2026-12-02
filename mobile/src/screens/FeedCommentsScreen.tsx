@@ -23,6 +23,7 @@ import { makeStyles, palette } from '../theme/theme';
 import { timeAgo } from '../utils/time';
 import { isQueued } from '../offline/write';
 import { useAuthStore } from '../store/authStore';
+import { RowSkeleton, SkeletonList } from '../components/Skeleton';
 
 type Props = NativeStackScreenProps<HomeStackParamList, 'FeedComments'>;
 
@@ -68,7 +69,11 @@ export default function FeedCommentsScreen({ route, navigation }: Props) {
         onPressAuthor={(userId) => navigation.navigate('UserProfile', { userId })}
       />
       <Text style={styles.commentsTitle}>{t('feed.comments.title')}</Text>
-      {comments.isLoading && <ActivityIndicator style={{ marginVertical: 16 }} />}
+      {comments.isLoading && (
+        <SkeletonList count={3} style={{ marginVertical: 12 }}>
+          {() => <RowSkeleton avatar={34} />}
+        </SkeletonList>
+      )}
       {!comments.isLoading && (comments.data?.length ?? 0) === 0 && (
         <Text style={styles.empty}>{t('feed.comments.empty')}</Text>
       )}

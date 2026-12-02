@@ -1,5 +1,7 @@
 package com.bjjflow.backend.users;
 
+import org.springframework.cache.annotation.CacheEvict;
+import com.bjjflow.backend.config.CacheConfig;
 import java.time.LocalDate;
 import java.time.temporal.IsoFields;
 import java.util.List;
@@ -288,6 +290,8 @@ public class ProfileService {
 
     /** Fill in profile basics (belt/age/location/etc) after signup — e.g. for social-login
      *  accounts with no belt yet, and editable from the profile screen. Only sets provided fields. */
+    // Weight feeds the calories in stats.
+    @CacheEvict(cacheNames = CacheConfig.STATS, key = CacheConfig.STATS_KEY)
     @Transactional
     public UserProfileDto completeProfile(Long userId, ProfileDtos.CompleteProfileRequest req) {
         User u = requireUser(userId);

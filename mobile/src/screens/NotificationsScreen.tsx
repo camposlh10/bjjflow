@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { ActivityIndicator, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 
 import { Settings, getSettings, updateSettings } from '../api/users';
 import { t } from '../i18n';
 import { makeStyles, palette } from '../theme/theme';
+import { CardSkeleton, ScreenSkeleton, SkeletonList } from '../components/Skeleton';
 
 export default function NotificationsScreen() {
   const queryClient = useQueryClient();
@@ -17,9 +18,9 @@ export default function NotificationsScreen() {
 
   if (settings.isLoading || !settings.data) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <ScreenSkeleton>
+        <SkeletonList count={6} gap={10}>{() => <CardSkeleton height={58} radius={12} />}</SkeletonList>
+      </ScreenSkeleton>
     );
   }
   const s = settings.data;

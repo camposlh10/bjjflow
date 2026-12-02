@@ -1,5 +1,7 @@
 package com.bjjflow.backend.gyms;
 
+import org.springframework.cache.annotation.Cacheable;
+import com.bjjflow.backend.config.CacheConfig;
 import java.security.SecureRandom;
 import java.util.Comparator;
 import java.util.List;
@@ -483,6 +485,7 @@ public class GymService {
      * Gym leaderboard by verified class attendance only (deliberately decoupled
      * from the home-screen streak data). All-time PRESENT count per member.
      */
+    @Cacheable(cacheNames = CacheConfig.GYM_RANKING, key = "#userId")
     @Transactional(readOnly = true)
     public List<GymDtos.RankingEntryDto> ranking(Long userId) {
         GymMember mine = gymMemberRepository.findFirstByUserId(userId)

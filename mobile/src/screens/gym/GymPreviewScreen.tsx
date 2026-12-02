@@ -13,6 +13,7 @@ import Icon from '../../components/Icon';
 import { t } from '../../i18n';
 import type { GymStackParamList } from '../../navigation/GymNavigator';
 import { makeStyles, palette } from '../../theme/theme';
+import { GymHeaderSkeleton, ScreenSkeleton } from '../../components/Skeleton';
 
 type Nav = NativeStackNavigationProp<GymStackParamList, 'GymPreview'>;
 
@@ -52,9 +53,9 @@ export default function GymPreviewScreen() {
   const g = preview.data;
   if (!g) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={palette.primary} />
-      </View>
+      <ScreenSkeleton padded={false}>
+        <GymHeaderSkeleton />
+      </ScreenSkeleton>
     );
   }
   const busy = ask.isPending || cancel.isPending;

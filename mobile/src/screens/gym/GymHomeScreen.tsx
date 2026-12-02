@@ -6,7 +6,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Alert, Image, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, IconButton, Menu, Text } from 'react-native-paper';
+import { Button, IconButton, Menu, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -30,6 +30,7 @@ import AgendaScreen from './AgendaScreen';
 import MercadoScreen from './MercadoScreen';
 import MuralFeed from './MuralFeed';
 import RankingScreen from './RankingScreen';
+import { GymHeaderSkeleton, PostCardSkeleton, RowSkeleton, ScreenSkeleton, SkeletonList } from '../../components/Skeleton';
 
 type Nav = NativeStackNavigationProp<GymStackParamList, 'GymHome'>;
 
@@ -64,9 +65,12 @@ export default function GymHomeScreen() {
 
   if (myGym.isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <ScreenSkeleton padded={false} style={{ paddingTop: insets.top }}>
+        <GymHeaderSkeleton />
+        <View style={{ paddingHorizontal: 16, gap: 14 }}>
+          <PostCardSkeleton />
+        </View>
+      </ScreenSkeleton>
     );
   }
 
@@ -368,9 +372,9 @@ function MembersList({ gym }: { gym: Gym }) {
 
   if (members.isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <ScreenSkeleton>
+        <SkeletonList count={8}>{() => <RowSkeleton trailing />}</SkeletonList>
+      </ScreenSkeleton>
     );
   }
 

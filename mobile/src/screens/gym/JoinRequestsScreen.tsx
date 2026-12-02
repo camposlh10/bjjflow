@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Alert, FlatList, Pressable, View } from 'react-native';
+import { Alert, FlatList, Pressable, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
 import { apiErrorMessage } from '../../api/auth';
@@ -12,6 +12,7 @@ import { rankBarColorFor } from '../../constants/belts';
 import { t } from '../../i18n';
 import { makeStyles, palette } from '../../theme/theme';
 import { postedAgo } from '../../utils/time';
+import { RowSkeleton, ScreenSkeleton, SkeletonList } from '../../components/Skeleton';
 
 /** People asking to join the gym, for the owner and instructors to approve or decline. */
 export default function JoinRequestsScreen() {
@@ -34,9 +35,9 @@ export default function JoinRequestsScreen() {
 
   if (requests.isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color={palette.primary} />
-      </View>
+      <ScreenSkeleton>
+        <SkeletonList count={5}>{() => <RowSkeleton trailing />}</SkeletonList>
+      </ScreenSkeleton>
     );
   }
 

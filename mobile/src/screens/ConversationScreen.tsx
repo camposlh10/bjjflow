@@ -24,6 +24,7 @@ import { discardMessage, queueMessage, retryMessage, useOutbox } from '../offlin
 import { useRealtimeStatus } from '../realtime/realtime';
 import { useAuthStore } from '../store/authStore';
 import { makeStyles, palette } from '../theme/theme';
+import { ChatSkeleton } from '../components/Skeleton';
 
 /** Messages fetched per page (first load and each "load earlier"). */
 const PAGE_SIZE = 50;
@@ -211,9 +212,7 @@ export default function ConversationScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={headerHeight}>
       {convId == null || messages.isLoading ? (
-        <View style={styles.center}>
-          <ActivityIndicator />
-        </View>
+        <ChatSkeleton />
       ) : (
         <FlatList
           showsVerticalScrollIndicator={false}

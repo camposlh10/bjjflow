@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Alert, Modal, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Text } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 
 import { apiErrorMessage } from '../../api/auth';
 import { getStats } from '../../api/checkins';
@@ -25,6 +25,7 @@ import { GymStackParamList } from '../../navigation/GymNavigator';
 import { makeStyles, palette } from '../../theme/theme';
 import { dayHeader } from '../../utils/time';
 import { isQueued } from '../../offline/write';
+import { RowSkeleton, SkeletonList } from '../../components/Skeleton';
 
 type Props = NativeStackScreenProps<GymStackParamList, 'ClassDetail'>;
 
@@ -190,7 +191,9 @@ export default function ClassDetailScreen({ route, navigation }: Props) {
         <Text style={styles.whoCount}>{tf('agenda.attendeesCount', { n: occ.attendeeCount })}</Text>
       </View>
       {attendees.isLoading ? (
-        <ActivityIndicator style={{ marginTop: 12 }} />
+        <SkeletonList count={4} gap={12} style={{ marginTop: 12 }}>
+          {() => <RowSkeleton avatar={36} lines={1} />}
+        </SkeletonList>
       ) : (
         (attendees.data ?? []).map((a: Attendee) => (
           <View key={a.userId} style={styles.attendeeRow}>

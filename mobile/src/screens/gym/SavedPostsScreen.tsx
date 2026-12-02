@@ -7,6 +7,7 @@ import { getSavedPosts } from '../../api/posts';
 import PostList from '../../components/PostList';
 import { t } from '../../i18n';
 import { makeStyles, palette } from '../../theme/theme';
+import { PostCardSkeleton, ScreenSkeleton, SkeletonList } from '../../components/Skeleton';
 
 export default function SavedPostsScreen() {
   const gym = useQuery({ queryKey: ['myGym'], queryFn: getMyGym });
@@ -14,9 +15,9 @@ export default function SavedPostsScreen() {
 
   if (gym.isLoading || saved.isLoading || !gym.data) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator />
-      </View>
+      <ScreenSkeleton>
+        <SkeletonList count={3}>{() => <PostCardSkeleton />}</SkeletonList>
+      </ScreenSkeleton>
     );
   }
 
