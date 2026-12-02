@@ -1,7 +1,7 @@
-import { useNavigation } from '@react-navigation/native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -75,6 +75,14 @@ export default function HomeScreen() {
   const [tab, setTab] = useState<FeedTab>('following');
   const [scope, setScope] = useState<FeedScope>('following');
   const [searchOpen, setSearchOpen] = useState(false);
+  // The profile's search button sends people here with search open.
+  const route = useRoute<RouteProp<HomeStackParamList, 'HomeMain'>>();
+  useEffect(() => {
+    if (route.params?.search) {
+      setSearchOpen(true);
+      navigation.setParams({ search: undefined });
+    }
+  }, [route.params?.search, navigation]);
   const [query, setQuery] = useState('');
   const q = query.trim();
   const searching = searchOpen && q.length >= 2;

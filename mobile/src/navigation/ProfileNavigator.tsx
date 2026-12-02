@@ -4,7 +4,9 @@ import { t } from '../i18n';
 import AccountScreen from '../screens/AccountScreen';
 import AppearanceScreen from '../screens/AppearanceScreen';
 import DonationsScreen from '../screens/DonationsScreen';
+import type { FeedItem } from '../api/feed';
 import EditUserProfileScreen from '../screens/EditUserProfileScreen';
+import FeedCommentsScreen from '../screens/FeedCommentsScreen';
 import HelpScreen from '../screens/HelpScreen';
 import LanguageScreen from '../screens/LanguageScreen';
 import MfaScreen from '../screens/MfaScreen';
@@ -19,6 +21,7 @@ import { palette } from '../theme/theme';
 export type ProfileStackParamList = {
   UserProfile: { userId?: number } | undefined;
   EditUserProfile: undefined;
+  FeedComments: { item: FeedItem };
   Submissions: { userId?: number } | undefined;
   Settings: undefined;
   Account: undefined;
@@ -54,6 +57,7 @@ export default function ProfileNavigator() {
         component={EditUserProfileScreen}
         options={{ title: t('profile.edit.title') }}
       />
+      <Stack.Screen name="FeedComments" component={FeedCommentsScreen} options={{ title: t('feed.comments.title') }} />
       <Stack.Screen
         name="Submissions"
         component={SubmissionsScreen}

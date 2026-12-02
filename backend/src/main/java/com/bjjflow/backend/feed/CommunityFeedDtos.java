@@ -52,4 +52,8 @@ public class CommunityFeedDtos {
 
     public record ShareResponse(int shareCount) {
     }
+
+    /** One session as the profile's progress chart and calendar need it. */
+    public record TrainingDayDto(LocalDate date, Integer durationMinutes, String sessionType) {
+    }
 }

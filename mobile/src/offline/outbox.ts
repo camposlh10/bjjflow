@@ -214,7 +214,7 @@ export async function submitCheckIn(
 }
 
 export function invalidateTrainingData() {
-  for (const key of ['stats', 'checkins', 'journey', 'communityFeed', 'userSubmissions', 'painDaily', 'painMonthly', 'home', 'myRating', 'ranking', 'matches', 'match']) {
+  for (const key of ['stats', 'checkins', 'userTrainingDays', 'journey', 'communityFeed', 'userSubmissions', 'painDaily', 'painMonthly', 'home', 'myRating', 'ranking', 'matches', 'match']) {
     queryClient.invalidateQueries({ queryKey: [key] });
   }
   queryClient.invalidateQueries({ queryKey: ['userProfile'] });

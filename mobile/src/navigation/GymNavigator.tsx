@@ -19,7 +19,9 @@ import GymSettingsScreen from '../screens/gym/GymSettingsScreen';
 import GymVerificationScreen from '../screens/gym/GymVerificationScreen';
 import JoinGymScreen from '../screens/gym/JoinGymScreen';
 import PostDetailScreen from '../screens/gym/PostDetailScreen';
+import type { FeedItem } from '../api/feed';
 import EditUserProfileScreen from '../screens/EditUserProfileScreen';
+import FeedCommentsScreen from '../screens/FeedCommentsScreen';
 import SubmissionsScreen from '../screens/SubmissionsScreen';
 import UserProfileScreen from '../screens/UserProfileScreen';
 import SavedPostsScreen from '../screens/gym/SavedPostsScreen';
@@ -40,6 +42,7 @@ export type GymStackParamList = {
   Attendance: { classId: number; date: string; title: string };
   MemberProfile: { userId: number };
   EditUserProfile: undefined;
+  FeedComments: { item: FeedItem };
   Submissions: { userId?: number } | undefined;
   CreateProduct: undefined;
   GymProfile: undefined;
@@ -103,6 +106,7 @@ export default function GymNavigator() {
         component={UserProfileScreen}
         options={{ title: t('member.profile.title') }}
       />
+      <Stack.Screen name="FeedComments" component={FeedCommentsScreen} options={{ title: t('feed.comments.title') }} />
       <Stack.Screen
         name="EditUserProfile"
         component={EditUserProfileScreen}

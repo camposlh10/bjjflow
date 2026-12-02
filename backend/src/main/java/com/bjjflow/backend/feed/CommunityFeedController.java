@@ -1,7 +1,9 @@
 package com.bjjflow.backend.feed;
 
+import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +18,7 @@ import com.bjjflow.backend.feed.CommunityFeedDtos.FeedCommentDto;
 import com.bjjflow.backend.feed.CommunityFeedDtos.FeedPage;
 import com.bjjflow.backend.feed.CommunityFeedDtos.LikeResponse;
 import com.bjjflow.backend.feed.CommunityFeedDtos.ShareResponse;
+import com.bjjflow.backend.feed.CommunityFeedDtos.TrainingDayDto;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +44,21 @@ public class CommunityFeedController {
             @RequestParam(defaultValue = "all") String scope) {
         int capped = Math.min(Math.max(limit, 1), 50);
         return feedService.feed(userId(auth), cursor, capped, "following".equalsIgnoreCase(scope));
+    }
+
+    /** One person's public sessions, newest first (the Treinos tab of a profile). */
+    @GetMapping("/users/{userId}")
+    public FeedPage userFeed(Authentication auth, @PathVariable Long userId,
+            @RequestParam(required = false) Long cursor,
+            @RequestParam(defaultValue = "10") int limit) {
+        return feedService.userFeed(userId(auth), userId, cursor, Math.min(Math.max(limit, 1), 50));
+    }
+
+    /** Someone's sessions since a date, for the weekly chart and month calendar on their profile. */
+    @GetMapping("/users/{userId}/days")
+    public List<TrainingDayDto> trainingDays(Authentication auth, @PathVariable Long userId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from) {
+        return feedService.trainingDays(userId(auth), userId, from);
     }
 
     @PostMapping("/{id}/like")

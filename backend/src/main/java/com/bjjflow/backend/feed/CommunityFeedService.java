@@ -25,6 +25,7 @@ import com.bjjflow.backend.feed.CommunityFeedDtos.FeedPage;
 import com.bjjflow.backend.feed.CommunityFeedDtos.FeedSubmissionDto;
 import com.bjjflow.backend.feed.CommunityFeedDtos.LikeResponse;
 import com.bjjflow.backend.feed.CommunityFeedDtos.ShareResponse;
+import com.bjjflow.backend.feed.CommunityFeedDtos.TrainingDayDto;
 import com.bjjflow.backend.storage.MediaStorage;
 import com.bjjflow.backend.submissions.SubmissionLog;
 import com.bjjflow.backend.submissions.SubmissionLogRepository;
@@ -72,17 +73,73 @@ public class CommunityFeedService {
                     ? checkInRepository.findByVisibilityOrderByIdDesc("PUBLIC", PageRequest.of(0, limit))
                     : checkInRepository.findByVisibilityAndIdLessThanOrderByIdDesc("PUBLIC", cursor, PageRequest.of(0, limit));
         }
-        if (checkIns.isEmpty()) {
-            return new FeedPage(List.of(), null);
-        }
-
-        Set<Long> userIds = checkIns.stream().map(CheckIn::getUserId).collect(Collectors.toSet());
-        Map<Long, FeedAuthorDto> authors = authorMap(userIds);
         // Private accounts are hidden from the global feed.
-        Set<Long> privateUsers = userRepository.findAllById(userIds).stream()
+        Set<Long> privateUsers = userRepository
+                .findAllById(checkIns.stream().map(CheckIn::getUserId).collect(Collectors.toSet())).stream()
                 .filter(u -> Boolean.TRUE.equals(u.getPrivateAccount()))
                 .map(User::getId)
                 .collect(Collectors.toSet());
+        return toPage(requesterId, checkIns, limit, privateUsers);
+    }
+
+    /**
+     * One person's public sessions, newest first, for the Treinos tab of their profile.
+     * A private account shows them only to itself and to its followers.
+     */
+    @Transactional(readOnly = true)
+    public FeedPage userFeed(Long requesterId, Long userId, Long cursor, int limit) {
+        if (!canSeeSessionsOf(requesterId, userId)) {
+            return new FeedPage(List.of(), null);
+        }
+        List<CheckIn> checkIns = cursor == null
+                ? checkInRepository.findByVisibilityAndUserIdInOrderByIdDesc("PUBLIC", Set.of(userId), PageRequest.of(0, limit))
+                : checkInRepository.findByVisibilityAndUserIdInAndIdLessThanOrderByIdDesc("PUBLIC", Set.of(userId), cursor,
+                        PageRequest.of(0, limit));
+        return toPage(requesterId, checkIns, limit, Set.of());
+    }
+
+    /** Longest look back for the profile's weekly chart and month calendar. */
+    private static final int MAX_DAYS_BACK = 120;
+
+    /**
+     * Dates, lengths and types of someone's sessions since {@code from} (at most 120 days
+     * back), oldest first: the profile's weekly chart, its "this week" numbers and its
+     * month calendar. Your own include private sessions; anyone else's only public ones.
+     */
+    @Transactional(readOnly = true)
+    public List<TrainingDayDto> trainingDays(Long requesterId, Long userId, java.time.LocalDate from) {
+        if (!canSeeSessionsOf(requesterId, userId)) {
+            return List.of();
+        }
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.LocalDate floor = today.minusDays(MAX_DAYS_BACK);
+        java.time.LocalDate start = from == null || from.isBefore(floor) ? floor : from;
+        boolean mine = userId.equals(requesterId);
+        // A day of slack past "today": the phone's date can be ahead of the server's.
+        return checkInRepository.findAllByUserIdAndCheckDateBetweenOrderByCheckDateAsc(userId, start, today.plusDays(1))
+                .stream()
+                .filter(c -> mine || "PUBLIC".equals(c.getVisibility()))
+                .map(c -> new TrainingDayDto(c.getCheckDate(), c.getDurationMinutes(), c.getSessionType()))
+                .toList();
+    }
+
+    /** Your own sessions, a public account's, or a private one's that you follow. */
+    private boolean canSeeSessionsOf(Long requesterId, Long userId) {
+        if (userId.equals(requesterId)) {
+            return true;
+        }
+        User u = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
+        return !Boolean.TRUE.equals(u.getPrivateAccount())
+                || followRepository.existsByFollowerIdAndFollowingId(requesterId, userId);
+    }
+
+    private FeedPage toPage(Long requesterId, List<CheckIn> checkIns, int limit, Set<Long> hiddenAuthors) {
+        if (checkIns.isEmpty()) {
+            return new FeedPage(List.of(), null);
+        }
+        Set<Long> userIds = checkIns.stream().map(CheckIn::getUserId).collect(Collectors.toSet());
+        Map<Long, FeedAuthorDto> authors = authorMap(userIds);
 
         List<Long> checkInIds = checkIns.stream().map(CheckIn::getId).toList();
         Map<Long, List<SubmissionLog>> subsByCheckIn = submissionLogRepository.findByCheckInIdIn(checkInIds).stream()
@@ -94,7 +151,7 @@ public class CommunityFeedService {
         List<FeedItemDto> items = new ArrayList<>(checkIns.size());
         for (CheckIn c : checkIns) {
             FeedAuthorDto author = authors.get(c.getUserId());
-            if (author == null || privateUsers.contains(c.getUserId())) {
+            if (author == null || hiddenAuthors.contains(c.getUserId())) {
                 continue;
             }
             List<SubmissionLog> subs = subsByCheckIn.getOrDefault(c.getId(), List.of());

@@ -59,6 +59,24 @@ export async function getCommunityFeed(cursor?: number, scope: FeedScope = 'all'
   return data;
 }
 
+/** One person's public sessions, newest first (the Treinos tab of their profile). */
+export async function getUserFeed(userId: number, cursor?: number): Promise<FeedPage> {
+  const { data } = await api.get<FeedPage>(`/feed/users/${userId}`, { params: { cursor, limit: 10 } });
+  return data;
+}
+
+/** One session as the profile's weekly chart and month calendar need it. */
+export type TrainingDay = { date: string; durationMinutes: number | null; sessionType: string | null };
+
+/**
+ * Someone's sessions since a local date (the server looks back 120 days at most), oldest
+ * first. Your own include private sessions; anyone else's only public ones.
+ */
+export async function getUserTrainingDays(userId: number, from: string): Promise<TrainingDay[]> {
+  const { data } = await api.get<TrainingDay[]>(`/feed/users/${userId}/days`, { params: { from } });
+  return data;
+}
+
 export async function toggleFeedLike(checkInId: number): Promise<{ liked: boolean; likeCount: number } | Queued> {
   return offlineWrite<{ liked: boolean; likeCount: number }>({ method: 'post', url: `/feed/${checkInId}/like`, label: 'offline.label.like', invalidate: [['communityFeed']] });
 }
