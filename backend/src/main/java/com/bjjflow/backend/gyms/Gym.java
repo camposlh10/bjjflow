@@ -66,6 +66,11 @@ public class Gym {
     @Column(name = "google_place_id")
     private String googlePlaceId;
 
+    /** Where the gym is (set by its staff), for "nearest gyms first". */
+    private Double latitude;
+
+    private Double longitude;
+
     @Column(name = "created_at")
     private Instant createdAt;
 

@@ -11,6 +11,7 @@ import { palette } from '../../theme/theme';
 import { makeStyles } from '../../theme/theme';
 import { Avatar } from '../CommunityFeed';
 import Icon from '../Icon';
+import { DUEL_H, DuelSticker } from '../share/ShareCards';
 import { firstName, shortDate } from './MatchParts';
 
 // The card is laid out at 360×640 and saved at 3× (1080×1920, a story's size).
@@ -90,16 +91,18 @@ function StoryCard({ match }: { match: Match }) {
 }
 
 /**
- * A preview of the result card with a Share button: the card is saved as a
- * 1080×1920 image and handed to the system share sheet, where Instagram
- * Stories (and WhatsApp, etc.) appear.
+ * A preview of the result with a Share button: either the dark card (saved as a
+ * 1080×1920 image) or a transparent sticker to lay over your own photo. It goes to
+ * the system share sheet, where Instagram Stories (and WhatsApp, etc.) appear.
  */
 export default function StorySheet({ match, onClose }: { match: Match | null; onClose: () => void }) {
   const ref = useRef<View>(null);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<'card' | 'sticker'>('card');
   const { height } = useWindowDimensions();
   // Fit the preview on screen; the saved image is full size either way.
-  const scale = Math.min(1, (height * 0.66) / H);
+  const scale = Math.min(1, (height * 0.62) / H);
+  const sticker = mode === 'sticker';
 
   const share = async () => {
     if (!ref.current) return;
@@ -109,7 +112,7 @@ export default function StorySheet({ match, onClose }: { match: Match | null; on
         Alert.alert(t('compete.story.unavailable'));
         return;
       }
-      const uri = await captureRef(ref, { format: 'png', quality: 1, width: W * 3, height: H * 3 });
+      const uri = await captureRef(ref, { format: 'png', quality: 1, width: W * 3, height: (sticker ? DUEL_H : H) * 3 });
       await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: t('compete.story.title') });
     } catch {
       // Closing the share sheet without choosing an app is not an error.
@@ -127,11 +130,42 @@ export default function StorySheet({ match, onClose }: { match: Match | null; on
             <Icon name="close" size={26} color="#FFFFFF" />
           </Pressable>
         </View>
+        <View style={styles.modes}>
+          {(['card', 'sticker'] as const).map((m) => (
+            <Pressable
+              key={m}
+              onPress={() => setMode(m)}
+              style={[styles.mode, mode === m && styles.modeOn]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: mode === m }}>
+              <Text style={[styles.modeText, mode === m && styles.modeTextOn]}>
+                {m === 'card' ? t('share.duel.card') : t('share.duel.sticker')}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
         <View style={{ width: W * scale, height: H * scale, alignSelf: 'center' }}>
-          <View style={{ transform: [{ scale }], transformOrigin: 'top left', width: W, height: H }}>
+          {/* The sticker is previewed on a story-sized stand-in photo, where it will sit
+              on Instagram; the stand-in isn't captured, so the picture stays transparent. */}
+          {sticker && (
+            <LinearGradient
+              colors={['#5B6470', '#2B3038', '#14161A']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[styles.standIn, { borderRadius: 18 * scale }]}
+            />
+          )}
+          <View
+            style={{
+              transform: [{ scale }],
+              transformOrigin: 'top left',
+              width: W,
+              height: sticker ? DUEL_H : H,
+              marginTop: sticker ? H * 0.24 * scale : 0,
+            }}>
             {match && (
-              <View ref={ref} collapsable={false} style={{ width: W, height: H }}>
-                <StoryCard match={match} />
+              <View ref={ref} collapsable={false} style={{ width: W, height: sticker ? DUEL_H : H }}>
+                {sticker ? <DuelSticker match={match} /> : <StoryCard match={match} />}
               </View>
             )}
           </View>
@@ -159,6 +193,12 @@ const styles = makeStyles(() => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.9)', justifyContent: 'center', paddingHorizontal: 20, gap: 18 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: '#FFFFFF', fontSize: 17, fontWeight: 'bold' },
+  modes: { flexDirection: 'row', alignSelf: 'center', gap: 6, padding: 4, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.1)' },
+  mode: { paddingHorizontal: 16, paddingVertical: 7, borderRadius: 16 },
+  modeOn: { backgroundColor: '#FFFFFF' },
+  modeText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  modeTextOn: { color: '#0D0D10' },
+  standIn: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   share: {
     flexDirection: 'row',
     gap: 8,

@@ -191,7 +191,7 @@ export function discardMessage(id: string) {
 export async function submitCheckIn(
   payload: CreateCheckInPayload,
   pain: PainEntry[] = [],
-): Promise<'sent' | 'queued'> {
+): Promise<{ status: 'sent' | 'queued'; checkInId: number | null }> {
   // Rating earned shows as a burst only when the check-in goes through now;
   // one sent later from the queue updates the numbers quietly.
   const id = payload.clientId ?? newClientId();
@@ -203,13 +203,13 @@ export async function submitCheckIn(
     createdAt: new Date().toISOString(),
   };
   try {
-    const points = await sendCheckIn(item);
+    const { points, id: checkInId } = await sendCheckIn(item);
     if (points > 0) useRatingBurst.getState().show(points);
-    return 'sent';
+    return { status: 'sent', checkInId };
   } catch (error) {
     if (!isRetryable(error)) throw error;
     useOutbox.getState().add(item);
-    return 'queued';
+    return { status: 'queued', checkInId: null };
   }
 }
 
@@ -220,8 +220,8 @@ export function invalidateTrainingData() {
   queryClient.invalidateQueries({ queryKey: ['userProfile'] });
 }
 
-async function sendCheckIn(item: OutboxCheckIn): Promise<number> {
-  const points = await createCheckIn(item.payload);
+async function sendCheckIn(item: OutboxCheckIn): Promise<{ points: number; id: number | null }> {
+  const saved = await createCheckIn(item.payload);
   // Pain entries ride along once the check-in itself is in. They are not
   // idempotent, so a failure here is not retried (the check-in is what matters).
   for (const entry of item.pain) {
@@ -232,7 +232,7 @@ async function sendCheckIn(item: OutboxCheckIn): Promise<number> {
     }
   }
   invalidateTrainingData();
-  return points;
+  return saved;
 }
 
 function addToThread(conversationId: number, saved: DirectMessage) {

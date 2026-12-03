@@ -148,6 +148,11 @@ export async function updateMyMedals(medals: MedalInput[]): Promise<UserProfile 
   return offlineWrite<UserProfile>({ method: 'put', url: '/users/me/medals', data: { medals }, label: 'offline.label.profile', invalidate: [['userProfile'], ['home']] });
 }
 
+/** Deletes the account for good (the server also ends every session). */
+export async function deleteAccount(): Promise<void> {
+  await onlineWrite<void>({ method: 'delete', url: '/users/me' });
+}
+
 /** TEMP — preview the PRO badge before subscriptions exist. */
 export async function togglePro(): Promise<UserProfile> {
   return onlineWrite<UserProfile>({ method: 'post', url: '/users/me/pro' });

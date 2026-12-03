@@ -10,7 +10,15 @@ public class GymDtos {
     public record CreateGymRequest(
             @NotBlank @Size(max = 150) String name,
             @Size(max = 100) String city,
-            @Size(max = 500) String description) {
+            @Size(max = 500) String description,
+            @jakarta.validation.constraints.DecimalMin("-90") @jakarta.validation.constraints.DecimalMax("90") Double latitude,
+            @jakarta.validation.constraints.DecimalMin("-180") @jakarta.validation.constraints.DecimalMax("180") Double longitude) {
+    }
+
+    /** Where the gym is; both null clears it. */
+    public record UpdateLocationRequest(
+            @jakarta.validation.constraints.DecimalMin("-90") @jakarta.validation.constraints.DecimalMax("90") Double latitude,
+            @jakarta.validation.constraints.DecimalMin("-180") @jakarta.validation.constraints.DecimalMax("180") Double longitude) {
     }
 
     public record JoinGymRequest(@NotBlank @Size(max = 12) String inviteCode) {
@@ -51,7 +59,10 @@ public class GymDtos {
             List<MedalDto> medals,
             java.time.Instant createdAt,
             /** present when approved (public) or for the owner to see pending status; null otherwise */
-            VerificationDto verification) {
+            VerificationDto verification,
+            /** where the gym is; null until its staff set it */
+            Double latitude,
+            Double longitude) {
     }
 
     public record UpdateGymRequest(
@@ -94,7 +105,9 @@ public class GymDtos {
             @jakarta.validation.constraints.Min(0) @jakarta.validation.constraints.Max(6) Integer stripes) {
     }
 
-    public record GymSuggestionDto(Long id, String name, String city, long memberCount) {
+    /** A gym to join; distanceKm is set when the caller sent where they are and the gym has a location. */
+    public record GymSuggestionDto(Long id, String name, String city, long memberCount, Double distanceKm,
+            String logoUrl, boolean verified) {
     }
 
     public record MembersResponse(List<MemberDto> members) {

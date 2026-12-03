@@ -31,6 +31,24 @@ public class PostDtos {
             int shareCount,
             boolean likedByMe,
             boolean savedByMe,
+            Instant createdAt,
+            /** also on the global Comunidade feed */
+            boolean publicFeed) {
+    }
+
+    /** The gym a public post comes from, as the Comunidade feed shows it. */
+    public record GymBadgeDto(Long id, String name, String city, String logoUrl, boolean verified) {
+    }
+
+    /** A gym's post shown on the global Comunidade feed: the gym speaks, not a person. */
+    public record PublicPostDto(
+            Long id,
+            GymBadgeDto gym,
+            String authorName,
+            String content,
+            List<MediaDto> media,
+            long likeCount,
+            long commentCount,
             Instant createdAt) {
     }
 
@@ -43,7 +61,9 @@ public class PostDtos {
 
     public record CreatePostRequest(
             @Size(max = 2000) String content,
-            List<MediaInput> media) {
+            List<MediaInput> media,
+            /** staff only: show it on the global Comunidade feed too */
+            Boolean publicFeed) {
     }
 
     public record CreateCommentRequest(@NotBlank @Size(max = 1000) String content) {

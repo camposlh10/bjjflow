@@ -11,7 +11,8 @@ export async function downloadPostMedia(media: MediaItem[]): Promise<void> {
     Alert.alert(t('mural.download.empty'));
     return;
   }
-  const perm = await MediaLibrary.requestPermissionsAsync();
+  // Write-only: saving to the gallery doesn't need to read it (no photo/video read permission).
+  const perm = await MediaLibrary.requestPermissionsAsync(true);
   if (!perm.granted) {
     Alert.alert(t('mural.download.permission'));
     return;

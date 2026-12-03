@@ -11,12 +11,19 @@ export type ShareTarget = { kind: 'training'; item: FeedItem } | { kind: 'progre
  */
 export const useShareCard = create<{
   target: ShareTarget | null;
+  /** A training just saved, offered for sharing (TrainingSavedPrompt shows it). */
+  offer: { item: FeedItem; queued: boolean; key: number } | null;
   shareTraining: (item: FeedItem) => void;
   shareProgress: () => void;
   close: () => void;
+  offerShare: (item: FeedItem, queued: boolean) => void;
+  dismissOffer: () => void;
 }>((set) => ({
   target: null,
-  shareTraining: (item) => set({ target: { kind: 'training', item } }),
+  offer: null,
+  shareTraining: (item) => set({ target: { kind: 'training', item }, offer: null }),
   shareProgress: () => set({ target: { kind: 'progress' } }),
   close: () => set({ target: null }),
+  offerShare: (item, queued) => set((s) => ({ offer: { item, queued, key: (s.offer?.key ?? 0) + 1 } })),
+  dismissOffer: () => set({ offer: null }),
 }));

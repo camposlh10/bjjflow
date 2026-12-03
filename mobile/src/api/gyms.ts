@@ -40,6 +40,9 @@ export type Gym = {
   medals: GymMedal[];
   createdAt: string;
   verification: GymVerification | null;
+  /** Where the gym is; null until its staff set it (older servers: absent). */
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export type VerificationStatus = 'PENDING' | 'NEEDS_REVIEW' | 'APPROVED' | 'REJECTED';
@@ -119,6 +122,10 @@ export type GymSuggestion = {
   name: string;
   city: string | null;
   memberCount: number;
+  /** Set when we sent where you are and the gym has a location. */
+  distanceKm?: number | null;
+  logoUrl?: string | null;
+  verified?: boolean;
 };
 
 export type CreateGymPayload = {
@@ -135,6 +142,15 @@ export async function getMyGym(): Promise<Gym | null> {
   return res.status === 204 ? null : res.data;
 }
 
+/** Sets where the gym is (staff only); null clears it. */
+export async function updateGymLocation(coords: { lat: number; lng: number } | null): Promise<Gym> {
+  return onlineWrite<Gym>({
+    method: 'put',
+    url: '/gyms/me/location',
+    data: coords ? { latitude: coords.lat, longitude: coords.lng } : { latitude: null, longitude: null },
+  });
+}
+
 export async function createGym(payload: CreateGymPayload): Promise<Gym> {
   return onlineWrite<Gym>({ method: 'post', url: '/gyms', data: payload });
 }
@@ -148,8 +164,11 @@ export async function getGymMembers(): Promise<GymMember[]> {
   return data;
 }
 
-export async function getGymSuggestions(): Promise<GymSuggestion[]> {
-  const { data } = await api.get<GymSuggestion[]>('/gyms/suggestions');
+/** Gyms to join; with where you are (rounded to ~1 km, not stored), the nearest come first. */
+export async function getGymSuggestions(near?: { lat: number; lng: number } | null): Promise<GymSuggestion[]> {
+  const { data } = await api.get<GymSuggestion[]>('/gyms/suggestions', {
+    params: near ? { lat: near.lat, lng: near.lng } : undefined,
+  });
   return data;
 }
 

@@ -36,6 +36,10 @@ public class User {
     @Column(name = "credentials_changed_at")
     private java.time.Instant credentialsChangedAt;
 
+    /** Set when the person deleted their account; the row is kept, emptied. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
     @Column(name = "display_name")
     private String displayName;
 

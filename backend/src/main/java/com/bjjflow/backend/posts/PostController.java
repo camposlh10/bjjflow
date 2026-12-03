@@ -60,7 +60,7 @@ public class PostController {
 
     @PostMapping
     public PostDto create(Authentication auth, @Valid @RequestBody CreatePostRequest request) {
-        return postService.createPost(userId(auth), request.content(), request.media());
+        return postService.createPost(userId(auth), request.content(), request.media(), request.publicFeed());
     }
 
     @GetMapping("/{id}")

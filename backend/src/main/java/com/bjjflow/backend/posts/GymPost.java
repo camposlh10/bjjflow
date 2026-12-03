@@ -45,6 +45,10 @@ public class GymPost {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
+    /** Staff chose to show it on the global Comunidade feed too (under the gym's name). */
+    @Column(name = "public_feed")
+    private Boolean publicFeed = false;
+
     @PrePersist
     void onCreate() {
         createdAt = Instant.now();
