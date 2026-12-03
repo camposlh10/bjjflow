@@ -178,7 +178,7 @@ export default function RegisterPage() {
                 maxLength={150}
                 value={gymName}
                 onChange={(event) => setGymName(event.target.value)}
-                placeholder="Ex.: Alliance Rio"
+                placeholder="Ex.: Equipe Centro Jiu-Jitsu"
               />
             </Field>
             <Field label="Cidade">
