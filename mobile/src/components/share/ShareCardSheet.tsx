@@ -137,7 +137,7 @@ function SheetBody({ target, onClose }: { target: ShareTarget; onClose: () => vo
       const uri = await capture();
       if (!uri) return;
       await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: t('share.title') });
-      if (target.kind === 'training') shareFeedItem(target.item.checkInId).catch(() => undefined);
+      if (target.kind === 'training' && target.item.checkInId > 0) shareFeedItem(target.item.checkInId).catch(() => undefined);
     } catch {
       // Closing the share sheet without picking an app is not an error.
     } finally {

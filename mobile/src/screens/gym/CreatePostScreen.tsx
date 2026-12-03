@@ -1,6 +1,6 @@
 import Icon from '../../components/Icon';
 import { useHeaderHeight } from '@react-navigation/elements';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { useLayoutEffect, useState } from 'react';
 import {
@@ -11,6 +11,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -18,6 +19,7 @@ import {
 import { ActivityIndicator } from 'react-native-paper';
 
 import { apiErrorMessage } from '../../api/auth';
+import { getMyGym } from '../../api/gyms';
 import { UploadedMedia, createPost, uploadMedia } from '../../api/posts';
 import { t } from '../../i18n';
 import { makeStyles, palette } from '../../theme/theme';
@@ -32,15 +34,21 @@ export default function CreatePostScreen({ navigation }: { navigation: any }) {
   const [media, setMedia] = useState<Picked[]>([]);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Owners and instructors can also show a post on the global Comunidade feed.
+  const myGym = useQuery({ queryKey: ['myGym'], queryFn: getMyGym });
+  const isStaff = myGym.data?.role === 'OWNER' || myGym.data?.role === 'INSTRUCTOR';
+  const [toCommunity, setToCommunity] = useState(false);
 
   const submit = useMutation({
     mutationFn: () =>
       createPost(
         content.trim(),
         media.map((m) => ({ key: m.key, type: m.type })),
+        isStaff && toCommunity,
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['gymFeed'] });
+      if (isStaff && toCommunity) queryClient.invalidateQueries({ queryKey: ['communityFeed'] });
       navigation.goBack();
     },
     onError: (e) => setError(apiErrorMessage(e)),
@@ -131,6 +139,26 @@ export default function CreatePostScreen({ navigation }: { navigation: any }) {
           </View>
         )}
 
+        {isStaff && (
+          <Pressable
+            style={styles.community}
+            onPress={() => setToCommunity((v) => !v)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: toCommunity }}>
+            <Icon name="earth" size={20} color={toCommunity ? palette.primary : palette.textSecondary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.communityTitle}>{t('mural.compose.community')}</Text>
+              <Text style={styles.communitySub}>{t('mural.compose.communityHint')}</Text>
+            </View>
+            <Switch
+              value={toCommunity}
+              onValueChange={setToCommunity}
+              trackColor={{ true: palette.primary, false: palette.surfaceVariant }}
+              thumbColor="#FFFFFF"
+            />
+          </Pressable>
+        )}
+
         {error && <Text style={styles.error}>{error}</Text>}
       </ScrollView>
 
@@ -174,6 +202,17 @@ const styles = makeStyles(() => ({
     justifyContent: 'center',
   },
   error: { color: palette.primary, marginTop: 12 },
+  community: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 16,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: palette.surface,
+  },
+  communityTitle: { color: palette.textPrimary, fontSize: 14, fontWeight: 'bold' },
+  communitySub: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',

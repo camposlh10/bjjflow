@@ -15,6 +15,10 @@ public interface GymPostRepository extends JpaRepository<GymPost, Long> {
     List<GymPost> findByGymIdAndPinnedFalseOrderByIdDesc(Long gymId,
             org.springframework.data.domain.Pageable pageable);
 
+    /** Gym posts shown on the Comunidade feed, newest first, created in [from, to). */
+    List<GymPost> findByPublicFeedTrueAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDesc(
+            java.time.Instant from, java.time.Instant to, org.springframework.data.domain.Pageable pageable);
+
     List<GymPost> findByGymIdAndPinnedFalseAndIdLessThanOrderByIdDesc(Long gymId, Long id,
             org.springframework.data.domain.Pageable pageable);
 }

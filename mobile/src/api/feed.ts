@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { PublicGymPost } from './posts';
 import { offlineWrite, type Queued } from '../offline/write';
 
 export type FeedBelt = {
@@ -47,7 +48,12 @@ export type FeedComment = {
 };
 
 /** A page of the feed plus the cursor for the next (older) page (null = end). */
-export type FeedPage = { items: FeedItem[]; nextCursor: number | null };
+export type FeedPage = {
+  items: FeedItem[];
+  nextCursor: number | null;
+  /** Global feed only: gyms' public posts from the same stretch of time as items. */
+  gymPosts?: PublicGymPost[];
+};
 
 /** 'all' = every public session; 'following' = people you follow, plus you ("Seguindo"). */
 export type FeedScope = 'all' | 'following';

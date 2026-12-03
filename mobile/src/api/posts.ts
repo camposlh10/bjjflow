@@ -45,6 +45,23 @@ export type Post = {
   likedByMe: boolean;
   savedByMe: boolean;
   createdAt: string;
+  /** Also on the global Comunidade feed (older servers: absent). */
+  publicFeed?: boolean;
+};
+
+/** The gym a post on the global feed comes from. */
+export type GymBadge = { id: number; name: string; city: string | null; logoUrl: string | null; verified: boolean };
+
+/** A gym's post on the global Comunidade feed (the gym speaks, not a person). */
+export type PublicGymPost = {
+  id: number;
+  gym: GymBadge;
+  authorName: string | null;
+  content: string;
+  media: MediaItem[];
+  likeCount: number;
+  commentCount: number;
+  createdAt: string;
 };
 
 export type Comment = {
@@ -56,7 +73,9 @@ export type Comment = {
 
 /** Local media comes back as a relative path; cloud media as an absolute URL. */
 export function resolveMediaUrl(url: string): string {
-  return url.startsWith('http') ? url : `${API_ORIGIN}${url}`;
+  // Anything with a scheme (https:, file:, content:, blob:, data:) is already whole;
+  // a server path ("/media/…") gets the API's origin.
+  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `${API_ORIGIN}${url}`;
 }
 
 export async function getFeed(): Promise<Post[]> {
@@ -170,8 +189,10 @@ async function uploadViaApi(file: UploadFile): Promise<UploadedMedia> {
 export async function createPost(
   content: string,
   media: { key: string; type: MediaType }[] = [],
+  /** staff only: show it on the global Comunidade feed too */
+  publicFeed = false,
 ): Promise<Post | Queued> {
-  return offlineWrite<Post>({ method: 'post', url: '/gyms/posts', data: { content, media }, label: 'offline.label.post', invalidate: [['gymFeed'], ['post'], ['comments'], ['savedPosts']] });
+  return offlineWrite<Post>({ method: 'post', url: '/gyms/posts', data: { content, media, publicFeed }, label: 'offline.label.post', invalidate: [['gymFeed'], ['post'], ['comments'], ['savedPosts']] });
 }
 
 export async function deletePost(id: number): Promise<void> {

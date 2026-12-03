@@ -27,11 +27,13 @@ import {
   getMyGym,
   toggleGymVerified,
   updateGym,
+  updateGymLocation,
   updateGymMedals,
 } from '../../api/gyms';
 import { resolveMediaUrl, uploadMedia } from '../../api/posts';
 import MedalVisual from '../../components/MedalVisual';
 import { COMPETITIONS } from '../../constants/competitions';
+import { currentPrecisePosition, geocodeAddress } from '../../location/useApproxLocation';
 import { t } from '../../i18n';
 import { GymStackParamList } from '../../navigation/GymNavigator';
 import { makeStyles, palette } from '../../theme/theme';
@@ -117,6 +119,28 @@ function EditForm({ gym, goBack }: { gym: Gym; goBack: () => void }) {
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['myGym'] });
 
+  // Where the gym is, so people nearby find it: from "I'm at the gym" or the address.
+  const [located, setLocated] = useState(gym.latitude != null && gym.longitude != null);
+  const [locating, setLocating] = useState(false);
+  const useHere = async () => {
+    setLocating(true);
+    try {
+      const here = await currentPrecisePosition();
+      if (!here) {
+        Alert.alert(t('gymProfile.location.permission'));
+        return;
+      }
+      await updateGymLocation(here);
+      setLocated(true);
+      invalidate();
+      Alert.alert(t('gymProfile.location.saved'));
+    } catch (e) {
+      Alert.alert(apiErrorMessage(e));
+    } finally {
+      setLocating(false);
+    }
+  };
+
   const save = useMutation({
     mutationFn: async () => {
       await updateGym({
@@ -137,6 +161,15 @@ function EditForm({ gym, goBack }: { gym: Gym; goBack: () => void }) {
         .filter(([, e]) => e.count > 0)
         .map(([competition, e]) => ({ competition, tier: e.tier, count: e.count }));
       await updateGymMedals(medals);
+      // A new address (or none placed yet): place the gym from the address, best effort.
+      const fullAddress = [address.trim(), city.trim()].filter(Boolean).join(', ');
+      if (address.trim() && (address.trim() !== (gym.address ?? '') || !located)) {
+        const spot = await geocodeAddress(fullAddress);
+        if (spot) {
+          await updateGymLocation(spot).catch(() => undefined);
+          setLocated(true);
+        }
+      }
     },
     onSuccess: () => {
       invalidate();
@@ -215,6 +248,22 @@ function EditForm({ gym, goBack }: { gym: Gym; goBack: () => void }) {
         <TextInput mode="outlined" label={t('gymProfile.edit.name')} value={name} onChangeText={setName} style={styles.input} />
         <TextInput mode="outlined" label={t('gymProfile.edit.city')} value={city} onChangeText={setCity} style={styles.input} />
         <TextInput mode="outlined" label={t('gymProfile.edit.address')} value={address} onChangeText={setAddress} style={styles.input} />
+        <View style={styles.locationRow}>
+          <Icon
+            name={located ? 'map-marker-check-outline' : 'map-marker-off-outline'}
+            size={20}
+            color={located ? palette.primary : palette.textSecondary}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.locationTitle}>
+              {located ? t('gymProfile.location.set') : t('gymProfile.location.unset')}
+            </Text>
+            <Text style={styles.locationSub}>{t('gymProfile.location.hint')}</Text>
+          </View>
+          <Button compact mode="text" onPress={useHere} loading={locating} disabled={locating}>
+            {t('gymProfile.location.here')}
+          </Button>
+        </View>
         <TextInput mode="outlined" label={t('gymProfile.edit.phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={styles.input} />
         <TextInput mode="outlined" label={t('gymProfile.edit.email')} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" style={styles.input} />
         <TextInput mode="outlined" label={t('gymProfile.edit.website')} value={website} onChangeText={setWebsite} autoCapitalize="none" style={styles.input} />
@@ -432,4 +481,7 @@ const styles = makeStyles(() => ({
   error: { color: palette.primary, marginBottom: 10 },
   save: { marginTop: 4 },
   saveContent: { paddingVertical: 6 },
+  locationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: -4, marginBottom: 12 },
+  locationTitle: { color: palette.textPrimary, fontSize: 13, fontWeight: 'bold' },
+  locationSub: { color: palette.textSecondary, fontSize: 11, marginTop: 1 },
 }));

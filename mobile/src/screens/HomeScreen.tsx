@@ -13,10 +13,11 @@ import { FeedItem, FeedScope, getCommunityFeed } from '../api/feed';
 import { getMyGym } from '../api/gyms';
 import { getHome } from '../api/home';
 import { getNotifications } from '../api/notifications';
-import { Post, getFeedPage } from '../api/posts';
+import { Post, PublicGymPost, getFeedPage } from '../api/posts';
 import { SearchUser, getUserProfile, searchUsers } from '../api/users';
+import { PersonBadge } from '../components/BadgeIcons';
 import BrandMark from '../components/BrandMark';
-import { ArrowLink, Avatar, CheckInPost, GymPost, HighlightCard } from '../components/CommunityFeed';
+import { ArrowLink, Avatar, CheckInPost, GymPost, HighlightCard, PublicGymPostCard } from '../components/CommunityFeed';
 import HomeCarousel from '../components/HomeCarousel';
 import Icon, { type IconName } from '../components/Icon';
 import { FeedPostSkeleton, FeedSkeleton, PostCardSkeleton, SkeletonList } from '../components/Skeleton';
@@ -36,7 +37,8 @@ type FeedTab = 'following' | 'gym';
 type Row =
   | { kind: 'checkin'; at: number; item: FeedItem }
   | { kind: 'post'; at: number; post: Post }
-  | { kind: 'match'; at: number; matchPost: MatchPost };
+  | { kind: 'match'; at: number; matchPost: MatchPost }
+  | { kind: 'gymPublic'; at: number; gymPost: PublicGymPost };
 type Highlight = { key: string; icon: IconName; title: string; detail?: string; link: string; onPress: () => void };
 
 /** How many days ahead "Em destaque" looks for open mats. */
@@ -156,6 +158,8 @@ export default function HomeScreen() {
   const users = Array.isArray(results.data) ? results.data : [];
 
   const checkIns = useMemo(() => feed.data?.pages.flatMap((p) => p.items) ?? [], [feed.data]);
+  // Global feed: gyms' community posts, each page carrying those from its stretch of time.
+  const publicGymPosts = useMemo(() => feed.data?.pages.flatMap((p) => p.gymPosts ?? []) ?? [], [feed.data]);
   // Pages are fetched at different moments, so a post can appear in two of them
   // (e.g. it was just unpinned): keep the first occurrence.
   const gymPosts = useMemo(() => {
@@ -178,6 +182,8 @@ export default function HomeScreen() {
   const openPost = (post: Post) =>
     navigation.getParent()?.navigate('Gym', { screen: 'PostDetail', params: { postId: post.id }, initial: false });
   const openGym = () => navigation.getParent()?.navigate('Gym');
+  const openGymPage = (gymId: number) =>
+    navigation.getParent()?.navigate('Gym', { screen: 'GymPreview', params: { gymId }, initial: false });
 
   // Em destaque. The backend has no gym events yet, so the cards come from what
   // exists: today's next class, open mats this week and the wall's pinned notices.
@@ -231,6 +237,11 @@ export default function HomeScreen() {
   // item from one feed never jumps above items the other hasn't loaded yet.
   const followingRows = useMemo<Row[]>(() => {
     const sessionRows: Row[] = checkIns.map((item) => ({ kind: 'checkin', at: Date.parse(item.createdAt), item }));
+    // Your own gym's posts already come from its wall below.
+    const wallIds = new Set(gymPosts.map((p) => p.id));
+    const publicRows: Row[] = publicGymPosts
+      .filter((p) => !wallIds.has(p.id))
+      .map((gymPost) => ({ kind: 'gymPublic', at: Date.parse(gymPost.createdAt), gymPost }));
     const postRows: Row[] = gymPosts
       .filter((p) => !p.pinned)
       .map((post) => ({ kind: 'post', at: Date.parse(post.createdAt), post }));
@@ -244,8 +255,10 @@ export default function HomeScreen() {
       feed.hasNextPage && sessionRows.length ? sessionRows[sessionRows.length - 1].at : -Infinity,
       gymFeed.hasNextPage && postRows.length ? Math.min(...postRows.map((r) => r.at)) : -Infinity,
     );
-    return [...sessionRows, ...postRows, ...matchRows].filter((r) => r.at >= cutoff).sort((a, b) => b.at - a.at);
-  }, [checkIns, gymPosts, matchPosts.data, feed.hasNextPage, gymFeed.hasNextPage]);
+    return [...sessionRows, ...publicRows, ...postRows, ...matchRows]
+      .filter((r) => r.at >= cutoff)
+      .sort((a, b) => b.at - a.at);
+  }, [checkIns, publicGymPosts, gymPosts, matchPosts.data, feed.hasNextPage, gymFeed.hasNextPage]);
   const gymRows = useMemo<Row[]>(
     () => gymPosts.map((post) => ({ kind: 'post', at: Date.parse(post.createdAt), post })),
     [gymPosts],
@@ -368,10 +381,12 @@ export default function HomeScreen() {
           <Pressable style={styles.userRow} onPress={() => navigation.navigate('UserProfile', { userId: item.id })}>
             <Avatar name={item.displayName} url={item.avatarUrl} size={46} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.userName} numberOfLines={1}>
-                {item.displayName}
-                {item.pro ? '  ·  PRO' : ''}
-              </Text>
+              <View style={styles.userNameRow}>
+                <Text style={[styles.userName, { flexShrink: 1 }]} numberOfLines={1}>
+                  {item.displayName}
+                </Text>
+                <PersonBadge pro={item.pro} size={14} />
+              </View>
               <Text style={styles.userHandle} numberOfLines={1}>
                 {item.username ? `@${item.username}` : item.belt?.namePt ?? ''}
               </Text>
@@ -535,7 +550,13 @@ export default function HomeScreen() {
       contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}
       data={rows}
       keyExtractor={(r) =>
-        r.kind === 'checkin' ? `c-${r.item.checkInId}` : r.kind === 'post' ? `p-${r.post.id}` : `m-${r.matchPost.id}`
+        r.kind === 'checkin'
+          ? `c-${r.item.checkInId}`
+          : r.kind === 'post'
+            ? `p-${r.post.id}`
+            : r.kind === 'gymPublic'
+              ? `g-${r.gymPost.id}`
+              : `m-${r.matchPost.id}`
       }
       renderItem={({ item: row }) =>
         row.kind === 'match' ? (
@@ -545,6 +566,8 @@ export default function HomeScreen() {
             onPressAuthor={(userId) => navigation.navigate('UserProfile', { userId })}
             onRepost={() => competeActions.repost(row.matchPost.id)}
           />
+        ) : row.kind === 'gymPublic' ? (
+          <PublicGymPostCard post={row.gymPost} onOpenGym={() => openGymPage(row.gymPost.gym.id)} />
         ) : row.kind === 'checkin' ? (
           <CheckInPost
             item={row.item}
@@ -554,6 +577,11 @@ export default function HomeScreen() {
         ) : (
           <GymPost
             post={row.post}
+            gym={
+              tab === 'following' && gym.data
+                ? { name: gym.data.name, logoUrl: gym.data.logoUrl, verified: gym.data.verified }
+                : null
+            }
             canPin={postActions.isStaff}
             canDelete={row.post.author.userId === postActions.myUserId || postActions.isOwner}
             onOpen={() => openPost(row.post)}
@@ -655,6 +683,7 @@ const styles = makeStyles(() => ({
   },
   searchInput: { flex: 1, color: palette.textPrimary, fontSize: 14, padding: 0 },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  userNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   userName: { color: palette.textPrimary, fontSize: 15, fontWeight: '600' },
   userHandle: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
   searchEmpty: { color: palette.textSecondary, fontSize: 13, textAlign: 'center', paddingTop: 30 },

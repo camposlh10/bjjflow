@@ -1,3 +1,4 @@
+import { PersonBadge } from './BadgeIcons';
 import Icon from './Icon';
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -155,11 +156,7 @@ export default function TrainingCard({
             <Text style={styles.name} numberOfLines={1}>
               {author.displayName}
             </Text>
-            {author.pro && (
-              <View style={styles.proPill}>
-                <Text style={styles.proText}>PRO</Text>
-              </View>
-            )}
+            <PersonBadge pro={author.pro} />
           </View>
           <View style={styles.metaRow}>
             {author.belt && (
@@ -262,8 +259,6 @@ const styles = makeStyles(() => ({
   avatarText: { color: palette.textPrimary, fontWeight: 'bold', fontSize: 14 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { color: palette.textPrimary, fontWeight: 'bold', fontSize: 15, flexShrink: 1 },
-  proPill: { backgroundColor: palette.pro, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
-  proText: { color: '#1A1205', fontSize: 9, fontWeight: 'bold', letterSpacing: 0.5 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   beltMini: {},
   meta: { color: palette.textSecondary, fontSize: 11 },

@@ -37,8 +37,17 @@ public class CommunityFeedDtos {
             boolean likedByMe) {
     }
 
-    /** A page of the feed plus the cursor to fetch the next (older) page (null = end). */
-    public record FeedPage(List<FeedItemDto> items, Long nextCursor) {
+    /**
+     * A page of the feed plus the cursor to fetch the next (older) page (null = end).
+     * On the global feed, gymPosts are the gyms' public posts from the same stretch of
+     * time as the page's trainings; the app interleaves them by createdAt.
+     */
+    public record FeedPage(List<FeedItemDto> items, Long nextCursor,
+            List<com.bjjflow.backend.posts.PostDtos.PublicPostDto> gymPosts) {
+
+        public FeedPage(List<FeedItemDto> items, Long nextCursor) {
+            this(items, nextCursor, List.of());
+        }
     }
 
     public record FeedCommentDto(Long id, FeedAuthorDto author, String content, Instant createdAt) {

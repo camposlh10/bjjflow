@@ -47,6 +47,15 @@
       "expo-secure-store",
       "expo-video",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O BJJ Flow usa sua localização para mostrar as academias mais perto de você.",
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "O BJJ Flow acessa suas fotos para você definir avatar e banner e registrar seus treinos.",

@@ -1,3 +1,4 @@
+import { ProIcon } from '../components/BadgeIcons';
 import Icon from '../components/Icon';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -85,7 +86,7 @@ function timelineText(item: TimelineItem): string {
 function ProBadge() {
   return (
     <View style={styles.proBadge}>
-      <Icon name="star" size={11} color="#0D0D10" />
+      <ProIcon size={14} />
       <Text style={styles.proText}>{t('profile.pro')}</Text>
     </View>
   );
@@ -714,13 +715,15 @@ const styles = makeStyles(() => ({
   proBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: palette.pro,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: palette.pro,
     borderRadius: 8,
-    paddingHorizontal: 7,
+    paddingLeft: 4,
+    paddingRight: 7,
     paddingVertical: 2,
   },
-  proText: { color: '#0D0D10', fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
+  proText: { color: palette.pro, fontSize: 11, fontWeight: '900', letterSpacing: 0.5 },
   subline: { color: palette.textSecondary, fontSize: 14 },
   beltLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 },
   beltMini: { width: 34 },

@@ -29,4 +29,19 @@ public interface GymRepository extends JpaRepository<Gym, Long> {
             """)
     java.util.List<Object[]> largestInCity(@org.springframework.data.repository.query.Param("city") String city,
             org.springframework.data.domain.Pageable pageable);
+
+    /**
+     * Gyms with a location inside a lat/lng box, with their member counts: rows of
+     * [id, name, city, members, latitude, longitude, logoKey, verified].
+     */
+    @org.springframework.data.jpa.repository.Query("""
+            select g.id, g.name, g.city, count(m.id), g.latitude, g.longitude, g.logoKey, g.verified
+            from Gym g left join GymMember m on m.gymId = g.id
+            where g.latitude between :minLat and :maxLat and g.longitude between :minLng and :maxLng
+            group by g.id, g.name, g.city, g.latitude, g.longitude, g.logoKey, g.verified
+            """)
+    java.util.List<Object[]> withinBox(@org.springframework.data.repository.query.Param("minLat") double minLat,
+            @org.springframework.data.repository.query.Param("maxLat") double maxLat,
+            @org.springframework.data.repository.query.Param("minLng") double minLng,
+            @org.springframework.data.repository.query.Param("maxLng") double maxLng);
 }

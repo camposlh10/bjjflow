@@ -85,7 +85,18 @@ public class PostService {
 
     @Transactional
     public PostDto createPost(Long userId, String content, List<MediaInput> media) {
+        return createPost(userId, content, media, false);
+    }
+
+    /** @param publicFeed also show it on the global Comunidade feed, under the gym's name (staff only). */
+    @Transactional
+    public PostDto createPost(Long userId, String content, List<MediaInput> media, Boolean publicFeed) {
         GymMember membership = requireMembership(userId);
+        boolean toCommunity = Boolean.TRUE.equals(publicFeed);
+        if (toCommunity && membership.getRole() == GymRole.MEMBER) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "STAFF_ONLY",
+                    "Only the gym's staff can post to the community feed");
+        }
         // Per-gym rule: when "instructors only" is on, members can't post to the Mural.
         Gym gym = gymRepository.findById(membership.getGymId()).orElseThrow();
         if (Boolean.TRUE.equals(gym.getInstructorsOnlyPosts()) && membership.getRole() == GymRole.MEMBER) {
@@ -103,6 +114,7 @@ public class PostService {
         post.setGymId(membership.getGymId());
         post.setAuthorUserId(userId);
         post.setContent(text);
+        post.setPublicFeed(toCommunity);
         post = postRepository.save(post);
 
         int position = 0;
@@ -362,7 +374,57 @@ public class PostService {
                     post.getShareCount(),
                     liked.contains(post.getId()),
                     saved.contains(post.getId()),
-                    post.getCreatedAt()));
+                    post.getCreatedAt(),
+                    Boolean.TRUE.equals(post.getPublicFeed())));
+        }
+        return out;
+    }
+
+    /**
+     * Gym posts shown on the Comunidade feed that were created in [from, to), newest
+     * first: the window a page of the feed covers, so they interleave with its trainings.
+     */
+    @Transactional(readOnly = true)
+    public List<PostDtos.PublicPostDto> publicPosts(java.time.Instant from, java.time.Instant to, int max) {
+        List<GymPost> posts = postRepository
+                .findByPublicFeedTrueAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDesc(from, to,
+                        org.springframework.data.domain.PageRequest.of(0, max));
+        if (posts.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = posts.stream().map(GymPost::getId).toList();
+        Map<Long, List<MediaDto>> media = new HashMap<>();
+        for (GymPostMedia m : mediaRepository.findAllByPostIdInOrderByPositionAsc(ids)) {
+            media.computeIfAbsent(m.getPostId(), k -> new ArrayList<>())
+                    .add(new MediaDto(mediaStorage.urlFor(m.getStorageKey()), m.getMediaType().name()));
+        }
+        Map<Long, Long> likeCounts = new HashMap<>();
+        for (Object[] row : likeRepository.countByPostIds(ids)) {
+            likeCounts.put((Long) row[0], (Long) row[1]);
+        }
+        Map<Long, Long> commentCounts = new HashMap<>();
+        for (Object[] row : commentRepository.countByPostIds(ids)) {
+            commentCounts.put((Long) row[0], (Long) row[1]);
+        }
+        Map<Long, PostDtos.GymBadgeDto> gyms = new HashMap<>();
+        for (Gym g : gymRepository.findAllById(posts.stream().map(GymPost::getGymId).collect(Collectors.toSet()))) {
+            gyms.put(g.getId(), new PostDtos.GymBadgeDto(g.getId(), g.getName(), g.getCity(),
+                    g.getLogoKey() == null ? null : mediaStorage.urlFor(g.getLogoKey()),
+                    Boolean.TRUE.equals(g.getVerified())));
+        }
+        Map<Long, String> names = new HashMap<>();
+        for (User u : userRepository.findAllById(posts.stream().map(GymPost::getAuthorUserId).collect(Collectors.toSet()))) {
+            names.put(u.getId(), u.getDisplayName());
+        }
+        List<PostDtos.PublicPostDto> out = new ArrayList<>(posts.size());
+        for (GymPost p : posts) {
+            PostDtos.GymBadgeDto gym = gyms.get(p.getGymId());
+            if (gym == null) {
+                continue;
+            }
+            out.add(new PostDtos.PublicPostDto(p.getId(), gym, names.get(p.getAuthorUserId()), p.getContent(),
+                    media.getOrDefault(p.getId(), List.of()), likeCounts.getOrDefault(p.getId(), 0L),
+                    commentCounts.getOrDefault(p.getId(), 0L), p.getCreatedAt()));
         }
         return out;
     }

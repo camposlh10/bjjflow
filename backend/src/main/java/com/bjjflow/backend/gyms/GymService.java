@@ -34,6 +34,9 @@ import lombok.RequiredArgsConstructor;
 public class GymService {
 
     private static final int MAX_SUGGESTIONS = 10;
+    /** "Near you" reaches this far, and lists at most MAX_NEARBY gyms. */
+    private static final double NEARBY_KM = 150;
+    private static final int MAX_NEARBY = 20;
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -55,12 +58,22 @@ public class GymService {
 
     @Transactional
     public GymDto createGym(Long userId, String name, String city, String description) {
+        return createGym(userId, name, city, description, null, null);
+    }
+
+    @Transactional
+    public GymDto createGym(Long userId, String name, String city, String description, Double latitude,
+            Double longitude) {
         requireNoGym(userId);
 
         Gym gym = new Gym();
         gym.setName(name.trim());
         gym.setCity(city == null || city.isBlank() ? null : city.trim());
         gym.setDescription(description == null || description.isBlank() ? null : description.trim());
+        if (latitude != null && longitude != null) {
+            gym.setLatitude(latitude);
+            gym.setLongitude(longitude);
+        }
         gym.setGraduationTarget(40);
         gym.setInviteCode(generateUniqueCode());
         gym = gymRepository.save(gym);
@@ -263,19 +276,93 @@ public class GymService {
 
     @Transactional(readOnly = true)
     public List<GymSuggestionDto> suggestions(Long userId) {
+        return suggestions(userId, null, null);
+    }
+
+    /**
+     * Gyms to join for someone without one. With where they are (lat/lng, never stored):
+     * gyms within ~{@value #NEARBY_KM} km first, nearest on top, each with its distance;
+     * the rest of the list is the biggest gyms in their city (or overall).
+     */
+    public List<GymSuggestionDto> suggestions(Long userId, Double lat, Double lng) {
         // One primary gym: once you're in one, we stop suggesting others.
         if (gymMemberRepository.findFirstByUserId(userId).isPresent()) {
             return List.of();
         }
-        String city = userRepository.findById(userId).map(User::getCity).orElse(null);
-        var top = org.springframework.data.domain.PageRequest.of(0, MAX_SUGGESTIONS);
-        List<Object[]> rows = city == null || city.isBlank() ? List.of() : gymRepository.largestInCity(city, top);
-        if (rows.isEmpty()) {
-            rows = gymRepository.largest(top);
+        List<GymSuggestionDto> out = new java.util.ArrayList<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        if (lat != null && lng != null) {
+            double dLat = NEARBY_KM / 111.0;
+            double dLng = NEARBY_KM / (111.0 * Math.max(0.1, Math.cos(Math.toRadians(lat))));
+            List<GymSuggestionDto> near = new java.util.ArrayList<>();
+            for (Object[] r : gymRepository.withinBox(lat - dLat, lat + dLat, lng - dLng, lng + dLng)) {
+                double km = distanceKm(lat, lng, (Double) r[4], (Double) r[5]);
+                if (km <= NEARBY_KM) {
+                    near.add(suggestion(r, km));
+                }
+            }
+            near.sort(java.util.Comparator.comparingDouble(GymSuggestionDto::distanceKm));
+            for (GymSuggestionDto g : near.subList(0, Math.min(near.size(), MAX_NEARBY))) {
+                out.add(g);
+                seen.add(g.id());
+            }
         }
-        return rows.stream()
-                .map(r -> new GymSuggestionDto((Long) r[0], (String) r[1], (String) r[2], (Long) r[3]))
-                .toList();
+        if (out.size() < MAX_SUGGESTIONS) {
+            String city = userRepository.findById(userId).map(User::getCity).orElse(null);
+            var top = org.springframework.data.domain.PageRequest.of(0, MAX_SUGGESTIONS);
+            List<Object[]> rows = city == null || city.isBlank() ? List.of() : gymRepository.largestInCity(city, top);
+            if (rows.isEmpty()) {
+                rows = gymRepository.largest(top);
+            }
+            for (Object[] r : rows) {
+                if (out.size() >= MAX_SUGGESTIONS) {
+                    break;
+                }
+                if (seen.add((Long) r[0])) {
+                    Gym g = gymRepository.findById((Long) r[0]).orElse(null);
+                    Double km = g != null && lat != null && lng != null && g.getLatitude() != null && g.getLongitude() != null
+                            ? distanceKm(lat, lng, g.getLatitude(), g.getLongitude())
+                            : null;
+                    out.add(new GymSuggestionDto((Long) r[0], (String) r[1], (String) r[2], (Long) r[3], km,
+                            g == null || g.getLogoKey() == null ? null : mediaStorage.urlFor(g.getLogoKey()),
+                            g != null && Boolean.TRUE.equals(g.getVerified())));
+                }
+            }
+        }
+        return out;
+    }
+
+    private GymSuggestionDto suggestion(Object[] r, Double km) {
+        String logoKey = (String) r[6];
+        return new GymSuggestionDto((Long) r[0], (String) r[1], (String) r[2], (Long) r[3], km,
+                logoKey == null ? null : mediaStorage.urlFor(logoKey), Boolean.TRUE.equals(r[7]));
+    }
+
+    /** Great-circle distance in km (haversine). */
+    static double distanceKm(double lat1, double lng1, double lat2, double lng2) {
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLng = Math.toRadians(lng2 - lng1);
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return 6371.0 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    /** Sets (or, with both null, clears) where the gym is. Owner or instructor. */
+    @Transactional
+    public GymDto updateLocation(Long userId, Double latitude, Double longitude) {
+        GymMember membership = gymMemberRepository.findFirstByUserId(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NO_GYM", "You don't belong to a gym"));
+        if (membership.getRole() == GymRole.MEMBER) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "STAFF_ONLY", "Only the gym's staff can set its location");
+        }
+        if ((latitude == null) != (longitude == null)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_LOCATION", "Send both latitude and longitude");
+        }
+        Gym gym = gymRepository.findById(membership.getGymId()).orElseThrow();
+        gym.setLatitude(latitude);
+        gym.setLongitude(longitude);
+        gym = gymRepository.save(gym);
+        return toGymDto(gym, membership.getRole());
     }
 
     private void requireNoGym(Long userId) {
@@ -327,7 +414,9 @@ public class GymService {
                 gym.getGooglePlaceId(),
                 medals,
                 gym.getCreatedAt(),
-                buildVerificationDto(gym.getId(), role));
+                buildVerificationDto(gym.getId(), role),
+                gym.getLatitude(),
+                gym.getLongitude());
     }
 
     /**

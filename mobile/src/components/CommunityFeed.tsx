@@ -3,7 +3,7 @@ import { Text } from 'react-native-paper';
 
 import { todayLocalDate } from '../api/checkins';
 import type { FeedItem } from '../api/feed';
-import { Post, resolveMediaUrl } from '../api/posts';
+import { Post, PublicGymPost, resolveMediaUrl } from '../api/posts';
 import { rankBarColorFor } from '../constants/belts';
 import { submissionStyle } from '../constants/submissions';
 import { t, tf } from '../i18n';
@@ -11,6 +11,7 @@ import { makeStyles, palette } from '../theme/theme';
 import { renderRichText } from '../utils/richText';
 import { postedAgo, trainingDayLabel } from '../utils/time';
 import ActionButton from './ActionButton';
+import { AthleteIcon, GymIcon, PersonBadge } from './BadgeIcons';
 import Icon, { type IconName } from './Icon';
 import { PostMenu, roleLabel } from './PostCard';
 import PostMedia from './PostMedia';
@@ -33,6 +34,81 @@ export function Avatar({ name, url, size = 44 }: { name: string; url?: string | 
   ) : (
     <View style={[styles.avatar, box]}>
       <Text style={[styles.avatarText, { fontSize: size * 0.34 }]}>{initialsOf(name)}</Text>
+    </View>
+  );
+}
+
+/** A gym's logo: a rounded square (people are round), or the gym icon without one. */
+export function GymLogo({ url, size = 44 }: { url?: string | null; size?: number }) {
+  const box = { width: size, height: size, borderRadius: size * 0.26 };
+  return url ? (
+    <Image source={{ uri: resolveMediaUrl(url) }} style={[styles.gymLogo, box]} />
+  ) : (
+    <GymIcon size={size} />
+  );
+}
+
+export type GymIdentity = { name: string; logoUrl: string | null; verified: boolean };
+
+/**
+ * The header of a post the gym makes: its logo and name, a "Academia" badge, then who
+ * wrote it and when. Tells gym posts apart from people's posts at a glance.
+ */
+function GymPostHeader({
+  gym,
+  by,
+  createdAt,
+  pinned,
+  onPress,
+}: {
+  gym: GymIdentity;
+  by: string | null;
+  createdAt: string;
+  pinned?: boolean;
+  onPress?: () => void;
+}) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={styles.gymHead} accessibilityRole={onPress ? 'link' : undefined}>
+      <GymLogo url={gym.logoUrl} />
+      <View style={{ flex: 1 }}>
+        <View style={styles.gymNameRow}>
+          <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1}>
+            {gym.name}
+          </Text>
+          <GymIcon />
+          {gym.verified && <Icon name="check-decagram" size={15} color={palette.verified} />}
+        </View>
+        <View style={styles.metaRow}>
+          {pinned && <Icon name="pin" size={13} color={palette.primary} />}
+          <Text style={styles.meta} numberOfLines={1}>
+            {[t('feed.gymPost.badge'), by ? tf('feed.gymPost.by', { name: by }) : null, postedAgo(createdAt)]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * A gym's post on the global Comunidade feed, from any gym. Read-only here (likes and
+ * comments happen inside the gym); the header and "Ver academia" open the gym's page.
+ */
+export function PublicGymPostCard({ post, onOpenGym }: { post: PublicGymPost; onOpenGym: () => void }) {
+  return (
+    <View style={styles.post}>
+      <GymPostHeader gym={post.gym} by={post.authorName} createdAt={post.createdAt} onPress={onOpenGym} />
+      {post.content.length > 0 && <Text style={styles.body}>{renderRichText(post.content)}</Text>}
+      <PostMedia media={post.media} />
+      <View style={styles.gymFoot}>
+        <ArrowLink label={t('feed.gymPost.open')} onPress={onOpenGym} />
+        <View style={{ flex: 1 }} />
+        <Icon name="heart-outline" size={18} color={palette.textSecondary} />
+        <Text style={styles.gymCount}>{post.likeCount}</Text>
+        <Icon name="comment-outline" size={18} color={palette.textSecondary} />
+        <Text style={styles.gymCount}>{post.commentCount}</Text>
+      </View>
     </View>
   );
 }
@@ -76,9 +152,12 @@ export function CheckInPost({
       <Pressable style={styles.header} onPress={() => onPressAuthor(author.id)}>
         <Avatar name={author.displayName} url={author.avatarUrl} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.name} numberOfLines={1}>
-            {author.displayName}
-          </Text>
+          <View style={styles.gymNameRow}>
+            <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1}>
+              {author.displayName}
+            </Text>
+            <PersonBadge pro={author.pro} />
+          </View>
           <View style={styles.metaRow}>
             {author.belt && <BeltBar colorHex={author.belt.colorHex} slug={author.belt.slug} />}
             <Text style={styles.meta} numberOfLines={1}>
@@ -138,9 +217,13 @@ export function CheckInPost({
   );
 }
 
-/** A post from the user's gym wall. Actions come from usePostActions. */
+/**
+ * A post from the user's gym wall. Actions come from usePostActions. With `gym` (the
+ * mixed Seguindo feed), a staff post shows as the gym's own: logo, name and badge.
+ */
 export function GymPost({
   post,
+  gym,
   canPin,
   canDelete,
   onOpen,
@@ -150,6 +233,7 @@ export function GymPost({
   onDelete,
 }: {
   post: Post;
+  gym?: GymIdentity | null;
   canPin: boolean;
   canDelete: boolean;
   onOpen: () => void;
@@ -159,21 +243,34 @@ export function GymPost({
   onDelete: () => void;
 }) {
   const role = roleLabel(post.author.role);
+  const asGym = !!gym && post.author.role !== 'MEMBER';
   return (
     <View style={styles.post}>
       <View style={styles.header}>
-        <Avatar name={post.author.displayName} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.name} numberOfLines={1}>
-            {post.author.displayName}
-          </Text>
-          <View style={styles.metaRow}>
-            {post.pinned && <Icon name="pin" size={13} color={palette.primary} />}
-            <Text style={styles.meta} numberOfLines={1}>
-              {role.label} · {postedAgo(post.createdAt)}
-            </Text>
+        {asGym ? (
+          <View style={{ flex: 1 }}>
+            <GymPostHeader gym={gym!} by={post.author.displayName} createdAt={post.createdAt} pinned={post.pinned} />
           </View>
-        </View>
+        ) : (
+          <>
+            <Avatar name={post.author.displayName} />
+            <View style={{ flex: 1 }}>
+              <View style={styles.gymNameRow}>
+                <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1}>
+                  {post.author.displayName}
+                </Text>
+                <AthleteIcon />
+              </View>
+              <View style={styles.metaRow}>
+                {post.pinned && <Icon name="pin" size={13} color={palette.primary} />}
+                <Text style={styles.meta} numberOfLines={1}>
+                  {[gym ? gym.name : role.label, postedAgo(post.createdAt)].join(' · ')}
+                </Text>
+                {post.publicFeed && <Icon name="earth" size={13} color={palette.textSecondary} />}
+              </View>
+            </View>
+          </>
+        )}
         {(canPin || canDelete) && (
           <PostMenu
             pinned={post.pinned}
@@ -266,6 +363,17 @@ const styles = makeStyles(() => ({
     borderBottomColor: palette.surfaceVariant,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  gymLogo: {
+    backgroundColor: palette.surfaceVariant,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: palette.outline,
+  },
+  gymHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  gymNameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  gymFoot: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  gymCount: { color: palette.textSecondary, fontSize: 13, marginRight: 8 },
   name: { color: palette.textPrimary, fontWeight: 'bold', fontSize: 16 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 },
   meta: { color: palette.textSecondary, fontSize: 13, flexShrink: 1 },

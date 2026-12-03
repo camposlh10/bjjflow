@@ -51,6 +51,10 @@ public class CommunityFeedService {
     private final MediaStorage mediaStorage;
     private final com.bjjflow.backend.social.FollowRepository followRepository;
     private final com.bjjflow.backend.notifications.NotificationService notificationService;
+    private final com.bjjflow.backend.posts.PostService postService;
+
+    /** Gym posts attached to one page of the global feed, at most. */
+    private static final int MAX_GYM_POSTS = 20;
 
     @Transactional(readOnly = true)
     public FeedPage feed(Long requesterId, Long cursor, int limit) {
@@ -79,7 +83,20 @@ public class CommunityFeedService {
                 .filter(u -> Boolean.TRUE.equals(u.getPrivateAccount()))
                 .map(User::getId)
                 .collect(Collectors.toSet());
-        return toPage(requesterId, checkIns, limit, privateUsers);
+        FeedPage page = toPage(requesterId, checkIns, limit, privateUsers);
+        if (following) {
+            return page;
+        }
+        // The global feed also carries gyms' public posts from the same stretch of time:
+        // newer than this page's oldest training (or any age, on the last page) and older
+        // than the previous page's last one (or now, on the first page).
+        java.time.Instant to = cursor == null
+                ? java.time.Instant.now().plusSeconds(60)
+                : checkInRepository.findById(cursor).map(CheckIn::getCreatedAt).orElse(java.time.Instant.now());
+        java.time.Instant from = page.nextCursor() != null && !checkIns.isEmpty()
+                ? checkIns.get(checkIns.size() - 1).getCreatedAt()
+                : java.time.Instant.EPOCH;
+        return new FeedPage(page.items(), page.nextCursor(), postService.publicPosts(from, to, MAX_GYM_POSTS));
     }
 
     /**

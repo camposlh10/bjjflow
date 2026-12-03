@@ -11,6 +11,7 @@ import Icon, { type IconName } from '../components/Icon';
 import PushBridge from '../components/PushBridge';
 import RatingBurst from '../components/RatingBurst';
 import ShareCardSheet from '../components/share/ShareCardSheet';
+import TrainingSavedPrompt from '../components/share/TrainingSavedPrompt';
 import ChallengeInvite from '../components/compete/ChallengeInvite';
 import SyncBridge from '../components/SyncBridge';
 import SyncStatus from '../components/SyncStatus';
@@ -154,6 +155,7 @@ export default function AppTabs() {
     </Tab.Navigator>
     <CheckInSheet visible={checkInOpen} onClose={closeCheckIn} />
     <RatingBurst />
+    <TrainingSavedPrompt />
     <ShareCardSheet />
     <ChallengeInvite />
     <PushBridge />

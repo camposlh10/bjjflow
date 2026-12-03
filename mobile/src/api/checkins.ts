@@ -55,9 +55,13 @@ export type CreateCheckInPayload = {
  * Detailed check-in (session type, duration, submissions landed/conceded, notes).
  * Resolves to the rating it earned (0 on a repeat day, a late log, or an older server).
  */
-export async function createCheckIn(payload: CreateCheckInPayload): Promise<number> {
-  const { data } = await api.post<{ pointsEarned?: number }>('/checkins', payload);
-  return typeof data?.pointsEarned === 'number' ? data.pointsEarned : 0;
+/** Logs a session; returns the rating it earned and the new check-in's id. */
+export async function createCheckIn(payload: CreateCheckInPayload): Promise<{ points: number; id: number | null }> {
+  const { data } = await api.post<{ id?: number; pointsEarned?: number }>('/checkins', payload);
+  return {
+    points: typeof data?.pointsEarned === 'number' ? data.pointsEarned : 0,
+    id: typeof data?.id === 'number' ? data.id : null,
+  };
 }
 
 /** One logged session, as the training history lists it. */

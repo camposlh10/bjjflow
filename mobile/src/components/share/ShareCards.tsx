@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 
+import { Match, Player, perspective } from '../../api/compete';
 import type { FeedItem, TrainingDay } from '../../api/feed';
 import { resolveMediaUrl } from '../../api/posts';
 import { rankBarColorFor } from '../../constants/belts';
@@ -12,6 +13,7 @@ import BeltVisual from '../BeltVisual';
 import BrandMark from '../BrandMark';
 import Icon from '../Icon';
 import { sessionLabel } from '../TrainingCard';
+import { firstName, signed } from '../compete/MatchParts';
 import { WEEKS, Week, addDays, formatTime, iso, months } from '../profile/ProfileProgress';
 
 /*
@@ -407,12 +409,110 @@ export function ProgressCardStory({ data }: { data: ProgressData }) {
   );
 }
 
+// ─── Duels ─────────────────────────────────────────────────────────────────
+
+/** The duel sticker's height: the score, both people and the result. */
+export const DUEL_H = 300;
+
+/** Rounds won of "first to 3", as three dots. */
+function Pips({ won, color }: { won: number; color: string }) {
+  return (
+    <View style={s.pips}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={[s.pip, i < won && { backgroundColor: color, borderColor: color }]} />
+      ))}
+    </View>
+  );
+}
+
+function DuelPlayer({ player, rounds, winner }: { player: Player; rounds: number; winner: boolean }) {
+  const size = winner ? 64 : 54;
+  const ring = winner ? 3 : 2;
+  return (
+    <View style={s.duelPlayer}>
+      <View
+        style={{
+          borderRadius: size,
+          borderWidth: ring,
+          borderColor: winner ? RED : 'rgba(255,255,255,0.4)',
+        }}>
+        <CardAvatar name={player.displayName} url={player.avatarUrl} size={size - ring * 2} />
+      </View>
+      <Text style={[s.duelName, s.shadow]} numberOfLines={1}>
+        {firstName(player)}
+      </Text>
+      <Pips won={Math.min(rounds, 3)} color={winner ? RED : INK} />
+    </View>
+  );
+}
+
+/**
+ * A finished duel on a transparent background, to place over your own photo: both
+ * people (the winner ringed in red), the rounds score, who won and the rating it moved.
+ */
+export function DuelSticker({ match }: { match: Match }) {
+  const side = perspective(match);
+  const winner = side.result === 'LOST' ? side.them : side.me;
+  const headline =
+    side.result === 'DRAW'
+      ? t('compete.story.draw')
+      : side.result
+        ? `${firstName(winner)} ${t('compete.story.wonTheMatch')}`
+        : null;
+  const sub = [
+    side.myDelta != null ? tf('compete.result.ratingChange', { delta: signed(side.myDelta) }) : null,
+    match.roundsPlayed ? tf('share.duel.rounds', { n: match.roundsPlayed }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <View style={[s.sticker, { height: DUEL_H }]}>
+      <View style={s.duel}>
+        <Text style={[s.duelKicker, s.shadow]}>
+          {`${t('compete.match.title')} · ${t('compete.match.firstTo3')}`.toUpperCase()}
+        </Text>
+        <View style={s.duelBoard}>
+          <DuelPlayer player={side.me} rounds={side.myRounds} winner={side.result === 'WON'} />
+          <View style={s.duelScore}>
+            <Text style={[s.duelNum, s.shadow]}>{side.myRounds}</Text>
+            <Text style={[s.duelX, s.shadow]}>×</Text>
+            <Text style={[s.duelNum, s.shadow]}>{side.theirRounds}</Text>
+          </View>
+          <DuelPlayer player={side.them} rounds={side.theirRounds} winner={side.result === 'LOST'} />
+        </View>
+        {headline && (
+          <Text style={[s.duelHeadline, s.shadow]} numberOfLines={1}>
+            {headline}
+          </Text>
+        )}
+        {sub ? <Text style={[s.duelSub, s.shadow]}>{sub}</Text> : null}
+        <View style={[s.wordmark, { gap: 8, marginTop: 6 }]}>
+          <BrandMark size={16} ink={INK} />
+          <Text style={[s.wordmarkText, { fontSize: 17 }, s.shadow]}>BJJ FLOW</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   shadow: { textShadowColor: 'rgba(0,0,0,0.45)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
   sticker: { width: CARD_W, alignItems: 'center', justifyContent: 'center' },
   block: { alignItems: 'center', gap: 16 },
   wordmark: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   wordmarkText: { color: INK, fontSize: 24, fontWeight: '900', letterSpacing: 1 },
+  duel: { alignItems: 'center', gap: 12 },
+  duelKicker: { color: INK, fontSize: 12, fontWeight: '700', letterSpacing: 2 },
+  duelBoard: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  duelPlayer: { alignItems: 'center', gap: 7, width: 84 },
+  duelName: { color: INK, fontSize: 15, fontWeight: '800', maxWidth: 84 },
+  duelScore: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  duelNum: { color: INK, fontSize: 64, fontWeight: '800', lineHeight: 70 },
+  duelX: { color: DIM, fontSize: 30, fontWeight: '700' },
+  duelHeadline: { color: INK, fontSize: 19, fontWeight: '800', marginTop: 4 },
+  duelSub: { color: DIM, fontSize: 13, fontWeight: '600' },
+  pips: { flexDirection: 'row', gap: 5 },
+  pip: { width: 9, height: 9, borderRadius: 5, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.4)' },
   grid: { flexDirection: 'row', gap: 22, maxWidth: CARD_W - 24 },
   gridCol: { gap: 10, flexShrink: 1, maxWidth: 140 },
   gridCell: {},

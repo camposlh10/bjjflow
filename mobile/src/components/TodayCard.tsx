@@ -25,7 +25,7 @@ export default function TodayCard({ stats }: { stats: Stats | undefined }) {
     mutationFn: () => submitCheckIn({ date: todayLocalDate(), durationMinutes: 60 }),
     onSuccess: (outcome) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      if (outcome === 'queued') Alert.alert(t('checkin.queued'));
+      if (outcome.status === 'queued') Alert.alert(t('checkin.queued'));
     },
   });
 

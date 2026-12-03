@@ -22,12 +22,16 @@ import { Button, Text, TextInput } from 'react-native-paper';
 
 import { apiErrorMessage } from '../api/auth';
 import { CheckInSubmission, Visibility, todayLocalDate } from '../api/checkins';
+import type { FeedItem } from '../api/feed';
+import type { UserProfile } from '../api/users';
 import { uploadMedia } from '../api/posts';
 import { ALL_REGIONS, bodyRegionLabel, intensityColor } from '../constants/body';
 import { SUBMISSIONS } from '../constants/submissions';
 import { newClientId, submitCheckIn } from '../offline/outbox';
+import { queryClient } from '../queryClient';
 import { t, tf } from '../i18n';
-import { useRatingBurst } from '../store/ratingBurstStore';
+import { useAuthStore } from '../store/authStore';
+import { useShareCard } from '../store/shareCardStore';
 import { makeStyles, palette } from '../theme/theme';
 import DateField from './DateField';
 
@@ -164,6 +168,42 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
     }
   };
 
+  /**
+   * The training as the share pictures draw it, from what was just filled in (so it
+   * works offline and for private trainings too). The photo is the one on the phone.
+   */
+  const savedItem = (submissions: CheckInSubmission[], checkInId: number | null): FeedItem => {
+    const me = useAuthStore.getState().user;
+    const profile = me ? queryClient.getQueryData<UserProfile>(['userProfile', me.id]) : undefined;
+    const count = (dir: 'HIT' | 'CONCEDED') =>
+      submissions.filter((x) => x.direction === dir).reduce((n, x) => n + x.count, 0);
+    return {
+      // Only a public training is on the feed, where sharing it is counted.
+      checkInId: visibility === 'PUBLIC' && checkInId ? checkInId : 0,
+      author: {
+        id: me?.id ?? 0,
+        username: profile?.username ?? me?.username ?? null,
+        displayName: profile?.displayName ?? me?.displayName ?? '',
+        pro: profile?.pro ?? !!me?.pro,
+        avatarUrl: profile?.avatarUrl ?? null,
+        belt: profile?.belt ?? null,
+      },
+      sessionType: sessionType ?? null,
+      durationMinutes: duration ?? null,
+      date: localDate(date),
+      createdAt: new Date().toISOString(),
+      notes: notes.trim() || null,
+      photoUrl: photo?.uri ?? null,
+      landed: count('HIT'),
+      conceded: count('CONCEDED'),
+      submissions: submissions.map((x) => ({ submission: x.submission, direction: x.direction, count: x.count })),
+      likeCount: 0,
+      commentCount: 0,
+      shareCount: 0,
+      likedByMe: false,
+    };
+  };
+
   // One id per session being logged: a double tap or a retry records it once.
   const clientId = useRef(newClientId());
 
@@ -177,7 +217,7 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
         .filter(([, n]) => n > 0)
         .map(([region, n]) => ({ region, intensity: n }));
       // Sent now if possible; without a connection it waits in the outbox.
-      return submitCheckIn({
+      const outcome = await submitCheckIn({
         date: localDate(date),
         sessionType,
         durationMinutes: duration,
@@ -188,15 +228,16 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
         clientId: clientId.current,
         // Pain marked in this report shows on the body map.
       }, painEntries);
+      return { outcome, item: savedItem(submissions, outcome.checkInId) };
     },
-    onSuccess: (outcome) => {
+    onSuccess: ({ outcome, item }) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       clientId.current = newClientId();
       reset();
       onClose();
-      // Rating earned shows as a burst instead of the plain confirmation.
-      if (outcome === 'queued') Alert.alert(t('checkin.queued'));
-      else if (!useRatingBurst.getState().visible) Alert.alert(t('checkin.sheet.saved'));
+      // "Saved" (or "saved, sent when you're back online") with a button to share
+      // the training as a picture; the rating burst, if any, shows on top.
+      useShareCard.getState().offerShare(item, outcome.status === 'queued');
     },
     onError: (e) => Alert.alert(apiErrorMessage(e)),
   });

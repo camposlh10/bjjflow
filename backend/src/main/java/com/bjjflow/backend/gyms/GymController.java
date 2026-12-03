@@ -36,7 +36,8 @@ public class GymController {
 
     @PostMapping
     public GymDto create(Authentication auth, @Valid @RequestBody CreateGymRequest request) {
-        return gymService.createGym(userId(auth), request.name(), request.city(), request.description());
+        return gymService.createGym(userId(auth), request.name(), request.city(), request.description(),
+                request.latitude(), request.longitude());
     }
 
     @PostMapping("/join")
@@ -109,9 +110,18 @@ public class GymController {
         return gymService.ranking(userId(auth));
     }
 
+    /** Gyms to join; with lat/lng (where the caller is, rounded by the app, never stored) the nearest come first. */
     @GetMapping("/suggestions")
-    public List<GymSuggestionDto> suggestions(Authentication auth) {
-        return gymService.suggestions(userId(auth));
+    public List<GymSuggestionDto> suggestions(Authentication auth,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Double lat,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) Double lng) {
+        boolean valid = lat != null && lng != null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+        return gymService.suggestions(userId(auth), valid ? lat : null, valid ? lng : null);
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/me/location")
+    public GymDto updateLocation(Authentication auth, @Valid @RequestBody GymDtos.UpdateLocationRequest request) {
+        return gymService.updateLocation(userId(auth), request.latitude(), request.longitude());
     }
 
     @GetMapping("/me/reviews")

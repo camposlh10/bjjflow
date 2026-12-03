@@ -21,6 +21,8 @@ import {
   setMyGymRole,
 } from '../../api/gyms';
 import { resolveMediaUrl } from '../../api/posts';
+import { useApproxLocation } from '../../location/useApproxLocation';
+import { formatDistance } from '../../utils/distance';
 import BeltVisual, { formatStripes } from '../../components/BeltVisual';
 import { rankBarColorFor } from '../../constants/belts';
 import { t, tf, TranslationKey } from '../../i18n';
@@ -83,7 +85,14 @@ export default function GymHomeScreen() {
 
 function NoGymView() {
   const navigation = useNavigation<Nav>();
-  const suggestions = useQuery({ queryKey: ['gymSuggestions'], queryFn: getGymSuggestions });
+  // Nearest gyms first once we know roughly where you are (asked with a tap, not on open).
+  const location = useApproxLocation();
+  const near = location.coords;
+  const suggestions = useQuery({
+    queryKey: ['gymSuggestions', near?.lat ?? null, near?.lng ?? null],
+    queryFn: () => getGymSuggestions(near),
+    enabled: location.status !== 'unknown' && (location.status !== 'granted' || !!near),
+  });
 
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.noGymContent}>
@@ -113,28 +122,62 @@ function NoGymView() {
         {t('gym.none.create')}
       </Button>
 
+      {/* One list, sorted by distance once location is on: the location prompt sits inside it. */}
+      {((suggestions.data?.length ?? 0) > 0 || location.status === 'ask' || location.status === 'denied') && (
+        <Text variant="bodySmall" style={styles.nearbyTitle}>
+          {t('gym.near.popular')}
+        </Text>
+      )}
+      {(location.status === 'ask' || location.status === 'denied') && (
+        <Pressable
+          style={({ pressed }) => [styles.locate, pressed && { opacity: 0.8 }]}
+          onPress={location.request}
+          accessibilityRole="button">
+          <Icon name="map-marker-outline" size={22} color={palette.primary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.locateTitle}>{t('gym.near.enable')}</Text>
+            <Text style={styles.locateSub}>
+              {location.status === 'denied' ? t('gym.near.settings') : t('gym.near.enableSub')}
+            </Text>
+          </View>
+          <Icon name="chevron-right" size={20} color={palette.textSecondary} />
+        </Pressable>
+      )}
+
       {(suggestions.data?.length ?? 0) > 0 && (
         <>
-          <Text variant="bodySmall" style={styles.nearbyTitle}>
-            {t('gym.none.nearby')}
-          </Text>
           {suggestions.data!.map((g) => (
             <Pressable
               key={g.id}
               style={({ pressed }) => [styles.nearbyRow, pressed && { opacity: 0.75 }]}
               onPress={() => navigation.navigate('GymPreview', { gymId: g.id })}
               accessibilityRole="button">
-              <View style={styles.nearbyAvatar}>
-                <Text style={styles.nearbyAvatarText}>{initialsOf(g.name)}</Text>
-              </View>
+              {g.logoUrl ? (
+                <Image source={{ uri: resolveMediaUrl(g.logoUrl) }} style={styles.nearbyAvatar} />
+              ) : (
+                <View style={styles.nearbyAvatar}>
+                  <Text style={styles.nearbyAvatarText}>{initialsOf(g.name)}</Text>
+                </View>
+              )}
               <View style={{ flex: 1 }}>
-                <Text style={styles.nearbyName}>{g.name}</Text>
+                <View style={styles.nearbyNameRow}>
+                  <Text style={styles.nearbyName} numberOfLines={1}>
+                    {g.name}
+                  </Text>
+                  {g.verified && <Icon name="check-decagram" size={14} color={palette.verified} />}
+                </View>
                 <Text style={styles.nearbyMeta}>
                   {[g.city, `${g.memberCount} ${t('home.suggestions.members')}`]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
               </View>
+              {g.distanceKm != null && (
+                <View style={styles.distance}>
+                  <Icon name="map-marker-outline" size={13} color={palette.textSecondary} />
+                  <Text style={styles.distanceText}>{formatDistance(g.distanceKm)}</Text>
+                </View>
+              )}
               <Icon name="chevron-right" size={20} color={palette.textSecondary} />
             </Pressable>
           ))}
@@ -522,7 +565,23 @@ const styles = makeStyles(() => ({
     justifyContent: 'center',
   },
   nearbyAvatarText: { color: palette.textPrimary, fontWeight: 'bold', fontSize: 12 },
-  nearbyName: { color: palette.textPrimary, fontSize: 13, fontWeight: 'bold' },
+  nearbyName: { color: palette.textPrimary, fontSize: 13, fontWeight: 'bold', flexShrink: 1 },
+  nearbyNameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  distance: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  distanceText: { color: palette.textSecondary, fontSize: 12, fontWeight: '600' },
+  locate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 8,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.surfaceVariant,
+  },
+  locateTitle: { color: palette.textPrimary, fontSize: 14, fontWeight: 'bold' },
+  locateSub: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
   nearbyMeta: { color: palette.textSecondary, fontSize: 11, marginTop: 2 },
 
   header: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 10 },
