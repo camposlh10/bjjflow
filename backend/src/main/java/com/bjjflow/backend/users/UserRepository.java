@@ -22,6 +22,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("""
             select u from User u
             where (u.privateAccount is null or u.privateAccount = false)
+              and u.deletedAt is null
               and (lower(u.displayName) like lower(concat('%', :q, '%'))
                or lower(u.username) like lower(concat('%', :q, '%')))
             order by u.displayName asc

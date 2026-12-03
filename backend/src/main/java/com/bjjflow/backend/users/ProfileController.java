@@ -39,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 public class ProfileController {
 
     private final ProfileService profileService;
+    private final AccountDeletionService accountDeletionService;
     private final FeedService feedService;
     private final com.bjjflow.backend.common.DevTools devTools;
 
@@ -102,6 +103,13 @@ public class ProfileController {
     @PutMapping("/me/settings")
     public SettingsDto updateSettings(Authentication auth, @Valid @RequestBody UpdateSettingsRequest request) {
         return profileService.updateSettings(userId(auth), request);
+    }
+
+    /** Deletes the account for good (Configurações → Excluir conta). */
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> deleteAccount(Authentication auth) {
+        accountDeletionService.deleteAccount(userId(auth));
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/me/password")

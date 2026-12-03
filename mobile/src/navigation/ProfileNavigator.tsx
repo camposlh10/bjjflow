@@ -10,6 +10,7 @@ import FeedCommentsScreen from '../screens/FeedCommentsScreen';
 import HelpScreen from '../screens/HelpScreen';
 import LanguageScreen from '../screens/LanguageScreen';
 import MfaScreen from '../screens/MfaScreen';
+import DeleteAccountScreen from '../screens/DeleteAccountScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import PrivacyScreen from '../screens/PrivacyScreen';
 import SettingsScreen from '../screens/SettingsScreen';
@@ -29,6 +30,7 @@ export type ProfileStackParamList = {
   Privacy: undefined;
   Help: undefined;
   Mfa: undefined;
+  DeleteAccount: undefined;
   Language: undefined;
   Appearance: undefined;
   Donations: undefined;
@@ -72,6 +74,7 @@ export default function ProfileNavigator() {
       <Stack.Screen name="Privacy" component={PrivacyScreen} options={{ title: t('settings.privacy') }} />
       <Stack.Screen name="Help" component={HelpScreen} options={{ title: t('settings.help') }} />
       <Stack.Screen name="Mfa" component={MfaScreen} options={{ title: t('mfa.title') }} />
+      <Stack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: t('deleteAccount.nav') }} />
       <Stack.Screen name="Language" component={LanguageScreen} options={{ title: t('language.title') }} />
       <Stack.Screen name="Appearance" component={AppearanceScreen} options={{ title: t('settings.appearance') }} />
       <Stack.Screen name="Donations" component={DonationsScreen} options={{ title: t('donations.title') }} />

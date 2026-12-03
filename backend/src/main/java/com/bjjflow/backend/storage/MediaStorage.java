@@ -52,4 +52,8 @@ public interface MediaStorage {
 
     /** Reads the raw bytes back (used to hand images to the AI verifier). */
     byte[] read(String key);
+
+    /** Removes a stored file (e.g. when its owner deletes their account). Missing keys are fine. */
+    default void delete(String key) {
+    }
 }

@@ -66,6 +66,15 @@ public class LocalMediaStorage implements MediaStorage {
         }
     }
 
+    @Override
+    public void delete(String key) {
+        try {
+            Files.deleteIfExists(resolve(key));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not delete media " + key, e);
+        }
+    }
+
     private Path resolve(String key) {
         Path target = baseDir.resolve(key).normalize();
         if (!target.startsWith(baseDir)) {

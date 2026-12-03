@@ -129,6 +129,10 @@ export default function SettingsScreen() {
         <Row icon="logout" label={t('settings.logout')} danger onPress={confirmLogout} />
       </View>
 
+      <Pressable style={styles.deleteLink} onPress={() => navigation.navigate('DeleteAccount')} accessibilityRole="button">
+        <Text style={styles.deleteText}>{t('settings.deleteAccount')}</Text>
+      </Pressable>
+
       <Text style={styles.version}>BJJ Flow</Text>
     </ScrollView>
   );
@@ -152,5 +156,7 @@ const styles = makeStyles(() => ({
   rowLabel: { color: palette.textPrimary, fontSize: 15, flex: 1 },
   rowValue: { color: palette.textSecondary, fontSize: 13, maxWidth: 160 },
   soon: { color: palette.textSecondary, fontSize: 10, backgroundColor: palette.surfaceVariant, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+  deleteLink: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16, marginTop: 14 },
+  deleteText: { color: palette.textSecondary, fontSize: 13, textDecorationLine: 'underline' },
   version: { color: palette.outline, fontSize: 12, textAlign: 'center', marginTop: 24 },
 }));
