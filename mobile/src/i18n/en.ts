@@ -145,6 +145,7 @@ export const en: Record<TranslationKey, string> = {
   'home.suggestions.view': 'View',
   'home.suggestions.joined': 'Joined',
   'home.suggestions.members': 'members',
+  'home.suggestions.member': 'member',
   'home.suggestions.empty': 'No gyms nearby yet. Soon you can invite yours!',
 
   'motivation.weekly.title': 'Almost there!',

@@ -167,7 +167,7 @@ function NoGymView() {
                   {g.verified && <Icon name="check-decagram" size={14} color={palette.verified} />}
                 </View>
                 <Text style={styles.nearbyMeta}>
-                  {[g.city, `${g.memberCount} ${t('home.suggestions.members')}`]
+                  {[g.city, `${g.memberCount} ${t(g.memberCount === 1 ? 'home.suggestions.member' : 'home.suggestions.members')}`]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
@@ -262,7 +262,7 @@ function GymView({ gym }: { gym: Gym }) {
               )}
             </View>
             <Text style={styles.gymMeta}>
-              {gym.memberCount} {t('home.suggestions.members')}
+              {gym.memberCount} {t(gym.memberCount === 1 ? 'home.suggestions.member' : 'home.suggestions.members')}
             </Text>
           </View>
         </Pressable>

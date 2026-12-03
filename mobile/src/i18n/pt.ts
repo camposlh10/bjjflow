@@ -143,6 +143,7 @@ export const pt = {
   'home.suggestions.view': 'Ver',
   'home.suggestions.joined': 'Participando',
   'home.suggestions.members': 'membros',
+  'home.suggestions.member': 'membro',
   'home.suggestions.empty': 'Nenhuma academia por perto ainda. Em breve você poderá convidar a sua!',
 
   'motivation.weekly.title': 'Quase lá!',
