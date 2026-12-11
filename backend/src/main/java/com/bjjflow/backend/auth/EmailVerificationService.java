@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -17,15 +18,12 @@ import com.bjjflow.backend.jobs.JobQueue;
 import com.bjjflow.backend.users.User;
 import com.bjjflow.backend.users.UserRepository;
 
-import lombok.RequiredArgsConstructor;
-
 /**
  * Confirms that a person owns their account's email: a 6-digit code is emailed at sign-up
  * (and after an email change), and the app asks for it before letting them in. Only the
  * latest unused code counts; it lives 30 minutes and dies after 5 wrong guesses.
  */
 @Service
-@RequiredArgsConstructor
 public class EmailVerificationService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -38,10 +36,36 @@ public class EmailVerificationService {
     private final EmailVerificationCodeRepository codeRepository;
     private final PasswordEncoder passwordEncoder;
     private final JobQueue jobQueue;
+    /** Whether codes are asked for at all (see app.email.verification). */
+    private final boolean required;
 
-    /** Marks the email unconfirmed and emails a fresh code. */
+    public EmailVerificationService(UserRepository userRepository, EmailVerificationCodeRepository codeRepository,
+            PasswordEncoder passwordEncoder, JobQueue jobQueue,
+            @Value("${app.email.verification:auto}") String mode,
+            @Value("${resend.api-key:}") String resendApiKey) {
+        this.userRepository = userRepository;
+        this.codeRepository = codeRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jobQueue = jobQueue;
+        this.required = switch (mode.trim().toLowerCase()) {
+            case "required" -> true;
+            case "off" -> false;
+            // auto: only when email can actually be delivered.
+            default -> !resendApiKey.isBlank();
+        };
+    }
+
+    /**
+     * Marks the email unconfirmed and emails a fresh code. While codes aren't required
+     * (no email delivery yet), the address counts as confirmed right away instead.
+     */
     @Transactional
     public void startVerification(User user) {
+        if (!required) {
+            user.setEmailVerifiedAt(Instant.now());
+            userRepository.save(user);
+            return;
+        }
         user.setEmailVerifiedAt(null);
         userRepository.save(user);
         sendCode(user);

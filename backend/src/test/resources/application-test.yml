@@ -16,6 +16,9 @@ app:
   push:
     # Never call the Expo API from tests.
     enabled: false
+  email:
+    # Tests capture the emailed code (mocked sender), so always ask for it.
+    verification: required
 
 spring:
   datasource:
