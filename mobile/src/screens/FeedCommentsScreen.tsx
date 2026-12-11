@@ -15,7 +15,7 @@ import {
 import { ActivityIndicator } from 'react-native-paper';
 
 import type { FeedComment } from '../api/feed';
-import { addFeedComment, getFeedComments } from '../api/feed';
+import { addFeedComment, getFeedComments, getFeedItem } from '../api/feed';
 import TrainingCard from '../components/TrainingCard';
 import { t } from '../i18n';
 import type { HomeStackParamList } from '../navigation/HomeNavigator';
@@ -33,8 +33,15 @@ function initialsOf(name: string): string {
 }
 
 export default function FeedCommentsScreen({ route, navigation }: Props) {
-  const { item } = route.params;
-  const checkInId = item.checkInId;
+  // From a feed: the card itself. From chat: only its id, fetched here.
+  const checkInId = route.params.item?.checkInId ?? route.params.checkInId ?? 0;
+  const itemQuery = useQuery({
+    queryKey: ['feedItem', checkInId],
+    queryFn: () => getFeedItem(checkInId),
+    initialData: route.params.item,
+    enabled: checkInId > 0,
+  });
+  const item = itemQuery.data;
   const queryClient = useQueryClient();
   const headerHeight = useHeaderHeight();
   const [reply, setReply] = useState('');
@@ -63,11 +70,17 @@ export default function FeedCommentsScreen({ route, navigation }: Props) {
 
   const Header = (
     <View style={styles.headerWrap}>
-      <TrainingCard
-        item={item}
-        showActions={false}
-        onPressAuthor={(userId) => navigation.navigate('UserProfile', { userId })}
-      />
+      {item ? (
+        <TrainingCard
+          item={item}
+          onPressComment={() => undefined}
+          onPressAuthor={(userId) => navigation.navigate('UserProfile', { userId })}
+        />
+      ) : itemQuery.isLoading ? (
+        <ActivityIndicator color={palette.primary} style={{ marginVertical: 30 }} />
+      ) : (
+        <Text style={styles.empty}>{t('feed.unavailable')}</Text>
+      )}
       <Text style={styles.commentsTitle}>{t('feed.comments.title')}</Text>
       {comments.isLoading && (
         <SkeletonList count={3} style={{ marginVertical: 12 }}>

@@ -20,7 +20,14 @@ public class MessageDtos {
             long unread) {
     }
 
-    public record MessageDto(Long id, Long senderId, boolean fromMe, String content, Instant createdAt) {
+    public record MessageDto(Long id, Long senderId, boolean fromMe, String content, Instant createdAt,
+            /** Set when the message is a training sent from the feed. */
+            SharedTrainingDto training) {
+    }
+
+    /** A training inside a message. {@code available} is false once it's deleted or made private. */
+    public record SharedTrainingDto(Long checkInId, boolean available, Long authorId, String authorName,
+            String authorAvatarUrl, String title, String sessionType, Integer durationMinutes, String photoUrl) {
     }
 
     public record StartConversationRequest(Long userId) {

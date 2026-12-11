@@ -32,6 +32,7 @@ export default function EditTrainingSheet({ entry, onClose }: { entry: CheckInEn
   const [date, setDate] = useState(new Date());
   const [type, setType] = useState<string>('GI');
   const [duration, setDuration] = useState<number>(60);
+  const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [visibility, setVisibility] = useState<Visibility>('PRIVATE');
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -42,6 +43,7 @@ export default function EditTrainingSheet({ entry, onClose }: { entry: CheckInEn
     setDate(parse(entry.date));
     setType(entry.sessionType && TYPES.includes(entry.sessionType as (typeof TYPES)[number]) ? entry.sessionType : 'GI');
     setDuration(entry.durationMinutes ?? 60);
+    setTitle(entry.title ?? '');
     setNotes(entry.notes ?? '');
     setVisibility(entry.visibility ?? 'PRIVATE');
     setConfirmDelete(false);
@@ -59,6 +61,7 @@ export default function EditTrainingSheet({ entry, onClose }: { entry: CheckInEn
         date: localDate(date),
         sessionType: type,
         durationMinutes: duration,
+        title: title.trim() || undefined,
         notes: notes.trim() || undefined,
         visibility,
       }),
@@ -107,14 +110,24 @@ export default function EditTrainingSheet({ entry, onClose }: { entry: CheckInEn
               ))}
             </View>
 
-            <Text style={styles.label}>{t('training.edit.note')}</Text>
+            <Text style={styles.label}>{t('checkin.sheet.title.label')}</Text>
+            <TextInput
+              value={title}
+              onChangeText={setTitle}
+              placeholder={t('checkin.sheet.title.placeholder')}
+              placeholderTextColor={palette.textSecondary}
+              maxLength={80}
+              style={styles.input}
+            />
+
+            <Text style={styles.label}>{t('checkin.sheet.description')}</Text>
             <TextInput
               value={notes}
               onChangeText={setNotes}
               placeholder={t('training.edit.notePlaceholder')}
               placeholderTextColor={palette.textSecondary}
               multiline
-              maxLength={500}
+              maxLength={2000}
               style={styles.input}
             />
 

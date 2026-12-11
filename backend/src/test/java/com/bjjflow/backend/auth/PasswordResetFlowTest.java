@@ -1,6 +1,6 @@
 package com.bjjflow.backend.auth;
 
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -55,7 +55,8 @@ class PasswordResetFlowTest {
                 .andExpect(status().isOk());
 
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
-        verify(emailSender).send(eq(email), anyString(), html.capture());
+        // Sign-up also emailed a confirmation code; pick the reset email by its subject.
+        verify(emailSender).send(eq(email), contains("redefinição"), html.capture());
         Matcher m = Pattern.compile("(\\d{6})").matcher(html.getValue());
         org.junit.jupiter.api.Assertions.assertTrue(m.find(), "email should contain a 6-digit code");
         String code = m.group(1);

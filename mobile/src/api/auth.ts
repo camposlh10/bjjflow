@@ -71,6 +71,17 @@ export async function resetPassword(email: string, code: string, newPassword: st
   await api.post('/auth/reset-password', { email: email.trim().toLowerCase(), code: code.trim(), newPassword });
 }
 
+/** Confirm the account's email with the 6-digit code we sent. Returns the updated user. */
+export async function verifyEmail(code: string): Promise<User> {
+  const { data } = await api.post<User>('/users/me/verify-email', { code: code.trim() });
+  return data;
+}
+
+/** Email another confirmation code (the server allows one a minute). */
+export async function resendVerification(): Promise<void> {
+  await api.post('/users/me/verify-email/resend');
+}
+
 /** Converte erros da API em mensagens pt-BR para exibir ao usuário. */
 export function apiErrorMessage(error: unknown): string {
   // Online-only actions attempted offline (see offline/write.ts).
@@ -117,6 +128,10 @@ export function apiErrorMessage(error: unknown): string {
         return t('errors.MFA_NOT_ENROLLED');
       case 'INVALID_RESET_CODE':
         return t('errors.INVALID_RESET_CODE');
+      case 'INVALID_VERIFICATION_CODE':
+        return t('errors.INVALID_VERIFICATION_CODE');
+      case 'VERIFICATION_COOLDOWN':
+        return t('errors.VERIFICATION_COOLDOWN');
       case 'OAUTH_INVALID':
         return t('errors.OAUTH_INVALID');
       case 'OAUTH_NO_EMAIL':

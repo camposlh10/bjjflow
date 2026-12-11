@@ -22,7 +22,8 @@ import { palette } from '../theme/theme';
 export type ProfileStackParamList = {
   UserProfile: { userId?: number } | undefined;
   EditUserProfile: undefined;
-  FeedComments: { item: FeedItem };
+  /** A training: the card when the screen has it, or just its id (from chat). */
+  FeedComments: { item?: FeedItem; checkInId?: number };
   Submissions: { userId?: number } | undefined;
   Settings: undefined;
   Account: undefined;

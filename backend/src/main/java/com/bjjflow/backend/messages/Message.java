@@ -33,6 +33,10 @@ public class Message {
     private String content;
 
     /** The app's own id for this message; makes retries and offline replays idempotent. */
+    /** A training sent from the feed ("send"): the chat shows it as a card. */
+    @Column(name = "check_in_id")
+    private Long checkInId;
+
     @Column(name = "client_id")
     private String clientId;
 

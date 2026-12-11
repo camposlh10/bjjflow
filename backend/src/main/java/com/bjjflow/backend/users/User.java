@@ -40,6 +40,10 @@ public class User {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /** When the person confirmed their email with the code we sent; null until then. */
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     @Column(name = "display_name")
     private String displayName;
 

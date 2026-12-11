@@ -158,6 +158,16 @@ export default function HomeScreen() {
   const users = Array.isArray(results.data) ? results.data : [];
 
   const checkIns = useMemo(() => feed.data?.pages.flatMap((p) => p.items) ?? [], [feed.data]);
+  // Seguindo: trainings reposted by people you follow, placed at the time of the repost.
+  const reposts = useMemo(() => {
+    const seen = new Set<string>();
+    return (feed.data?.pages.flatMap((p) => p.reposts ?? []) ?? []).filter((it) => {
+      const key = `${it.checkInId}-${it.repostedBy?.id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [feed.data]);
   // Global feed: gyms' community posts, each page carrying those from its stretch of time.
   const publicGymPosts = useMemo(() => feed.data?.pages.flatMap((p) => p.gymPosts ?? []) ?? [], [feed.data]);
   // Pages are fetched at different moments, so a post can appear in two of them
@@ -237,6 +247,7 @@ export default function HomeScreen() {
   // item from one feed never jumps above items the other hasn't loaded yet.
   const followingRows = useMemo<Row[]>(() => {
     const sessionRows: Row[] = checkIns.map((item) => ({ kind: 'checkin', at: Date.parse(item.createdAt), item }));
+    const repostRows: Row[] = reposts.map((item) => ({ kind: 'checkin', at: Date.parse(item.repostedAt ?? item.createdAt), item }));
     // Your own gym's posts already come from its wall below.
     const wallIds = new Set(gymPosts.map((p) => p.id));
     const publicRows: Row[] = publicGymPosts
@@ -255,10 +266,10 @@ export default function HomeScreen() {
       feed.hasNextPage && sessionRows.length ? sessionRows[sessionRows.length - 1].at : -Infinity,
       gymFeed.hasNextPage && postRows.length ? Math.min(...postRows.map((r) => r.at)) : -Infinity,
     );
-    return [...sessionRows, ...publicRows, ...postRows, ...matchRows]
+    return [...sessionRows, ...repostRows, ...publicRows, ...postRows, ...matchRows]
       .filter((r) => r.at >= cutoff)
       .sort((a, b) => b.at - a.at);
-  }, [checkIns, publicGymPosts, gymPosts, matchPosts.data, feed.hasNextPage, gymFeed.hasNextPage]);
+  }, [checkIns, reposts, publicGymPosts, gymPosts, matchPosts.data, feed.hasNextPage, gymFeed.hasNextPage]);
   const gymRows = useMemo<Row[]>(
     () => gymPosts.map((post) => ({ kind: 'post', at: Date.parse(post.createdAt), post })),
     [gymPosts],
@@ -551,7 +562,9 @@ export default function HomeScreen() {
       data={rows}
       keyExtractor={(r) =>
         r.kind === 'checkin'
-          ? `c-${r.item.checkInId}`
+          ? r.item.repostedBy
+            ? `r-${r.item.checkInId}-${r.item.repostedBy.id}`
+            : `c-${r.item.checkInId}`
           : r.kind === 'post'
             ? `p-${r.post.id}`
             : r.kind === 'gymPublic'

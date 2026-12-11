@@ -44,6 +44,7 @@ public class AuthService {
     private final OAuthVerifier oauthVerifier;
     private final OAuthAccountRepository oauthAccountRepository;
     private final RefreshTokenService refreshTokenService;
+    private final EmailVerificationService emailVerificationService;
 
     /**
      * Accept the stateless JWT refresh tokens issued before server-side sessions
@@ -85,6 +86,8 @@ public class AuthService {
         progress.setBeltRank(rank);
         progress.setStripes(request.stripes() == null ? 0 : request.stripes());
         beltProgressRepository.save(progress);
+        // The app asks for this code before letting the person in.
+        emailVerificationService.startVerification(user);
 
         return buildAuthResponse(user, progress);
     }
@@ -124,7 +127,11 @@ public class AuthService {
                 user.setDisplayName(name);
                 user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
                 user.setUsername(generateUsername(name));
+                // Google and Apple only hand over addresses they have confirmed.
+                user.setEmailVerifiedAt(java.time.Instant.now());
                 user = userRepository.save(user);
+            } else {
+                emailVerificationService.markVerified(user);
             }
             OAuthAccount link = new OAuthAccount();
             link.setUserId(user.getId());
@@ -274,6 +281,6 @@ public class AuthService {
         }
         return new UserDto(user.getId(), user.getEmail(), user.getUsername(), user.getDisplayName(), user.currentAge(),
                 user.getWeightKg(), user.getHeightCm(), belt, adminAccess.isAdminEmail(user.getEmail()),
-                Boolean.TRUE.equals(user.getPro()));
+                Boolean.TRUE.equals(user.getPro()), user.getEmailVerifiedAt() != null);
     }
 }

@@ -62,7 +62,11 @@ public class AuthDtos {
     }
 
     public record UserDto(Long id, String email, String username, String displayName, Integer age,
-            BigDecimal weightKg, Integer heightCm, BeltDto belt, boolean admin, boolean pro) {
+            BigDecimal weightKg, Integer heightCm, BeltDto belt, boolean admin, boolean pro,
+            boolean emailVerified) {
+    }
+
+    public record VerifyEmailRequest(@NotBlank @Size(max = 12) String code) {
     }
 
     public record AuthResponse(String accessToken, String refreshToken, UserDto user, boolean mfaRequired,

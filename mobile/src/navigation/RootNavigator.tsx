@@ -6,6 +6,7 @@ import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 import LogInScreen from '../screens/auth/LogInScreen';
 import OnboardingScreen from '../screens/auth/OnboardingScreen';
 import SignUpScreen from '../screens/auth/SignUpScreen';
+import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 import WelcomeScreen from '../screens/auth/WelcomeScreen';
 import { useAuthStore } from '../store/authStore';
 import { makeStyles, palette } from '../theme/theme';
@@ -19,6 +20,7 @@ export type AuthStackParamList = {
   SignUp: undefined;
   LogIn: undefined;
   ForgotPassword: undefined;
+  VerifyEmail: undefined;
 };
 
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
@@ -26,6 +28,8 @@ const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 export default function RootNavigator() {
   const hydrated = useAuthStore((s) => s.hydrated);
   const accessToken = useAuthStore((s) => s.accessToken);
+  // Sessions saved by older builds have no flag: those accounts predate verification.
+  const unverified = useAuthStore((s) => s.user?.emailVerified === false);
 
   if (!hydrated) {
     return (
@@ -44,6 +48,14 @@ export default function RootNavigator() {
         <AuthStack.Screen name="SignUp" component={SignUpScreen} />
         <AuthStack.Screen name="LogIn" component={LogInScreen} />
         <AuthStack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+      </AuthStack.Navigator>
+    );
+  }
+
+  if (unverified) {
+    return (
+      <AuthStack.Navigator screenOptions={{ headerShown: false }}>
+        <AuthStack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
       </AuthStack.Navigator>
     );
   }

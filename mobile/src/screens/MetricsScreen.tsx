@@ -294,7 +294,7 @@ export default function MetricsScreen() {
                       accessibilityHint={t('training.edit.tapToEdit')}>
                       <View style={[styles.legendSwatch, { backgroundColor: KIND_COLORS[e.sessionType === 'NOGI' || e.sessionType === 'OPEN_MAT' ? e.sessionType : 'GI'] }]} />
                       <Text style={styles.sessionTitle} numberOfLines={1}>
-                        {e.notes?.trim() || sessionLabel(e.sessionType)} · {e.durationMinutes ? `${e.durationMinutes} min` : t('mat.noTime')}
+                        {e.title?.trim() || e.notes?.trim() || sessionLabel(e.sessionType)} · {e.durationMinutes ? `${e.durationMinutes} min` : t('mat.noTime')}
                       </Text>
                       <Text style={styles.sessionDate}>{relativeDay(e.date, today)}</Text>
                       <Icon name="pencil-outline" size={15} color={palette.textSecondary} />

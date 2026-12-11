@@ -20,6 +20,7 @@ import com.bjjflow.backend.notifications.NotificationType;
 import com.bjjflow.backend.messages.MessageDtos.ConversationDto;
 import com.bjjflow.backend.messages.MessageDtos.MessageDto;
 import com.bjjflow.backend.messages.MessageDtos.ParticipantDto;
+import com.bjjflow.backend.messages.MessageDtos.SharedTrainingDto;
 import com.bjjflow.backend.storage.MediaStorage;
 import com.bjjflow.backend.users.User;
 import com.bjjflow.backend.users.UserRepository;
@@ -41,6 +42,7 @@ public class ConversationService {
     private final MediaStorage mediaStorage;
     private final NotificationService notificationService;
     private final com.bjjflow.backend.realtime.RealtimeHub realtimeHub;
+    private final com.bjjflow.backend.checkins.CheckInRepository checkInRepository;
 
     /** Fixed number of queries regardless of how many conversations there are. */
     @Transactional(readOnly = true)
@@ -114,9 +116,10 @@ public class ConversationService {
             }
             conversationRepository.save(conv);
         }
+        Map<Long, SharedTrainingDto> trainings = trainingsOf(page);
         return page.stream()
                 .map(m -> new MessageDto(m.getId(), m.getSenderId(), m.getSenderId().equals(me), m.getContent(),
-                        m.getCreatedAt()))
+                        m.getCreatedAt(), m.getCheckInId() == null ? null : trainings.get(m.getCheckInId())))
                 .toList();
     }
 
@@ -127,6 +130,16 @@ public class ConversationService {
 
     @Transactional
     public MessageDto send(Long me, Long conversationId, String content, String clientId) {
+        return send(me, conversationId, content, clientId, null);
+    }
+
+    /** A training sent from the feed: {@code content} is the inbox/notification text for it. */
+    @Transactional
+    public MessageDto sendTraining(Long me, Long conversationId, Long checkInId, String content) {
+        return send(me, conversationId, content, null, checkInId);
+    }
+
+    private MessageDto send(Long me, Long conversationId, String content, String clientId, Long checkInId) {
         Conversation conv = requireMember(me, conversationId);
         String key = clientId == null || clientId.isBlank() ? null : clientId.trim();
         if (key != null) {
@@ -141,6 +154,7 @@ public class ConversationService {
         msg.setSenderId(me);
         msg.setContent(content.trim());
         msg.setClientId(key);
+        msg.setCheckInId(checkInId);
         msg = messageRepository.save(msg);
         conv.setLastMessageAt(msg.getCreatedAt());
         conv.setLastMessagePreview(msg.getContent());
@@ -181,9 +195,39 @@ public class ConversationService {
                 .map(m -> toMessageDto(m, me));
     }
 
-    private static MessageDto toMessageDto(Message m, Long me) {
+    private MessageDto toMessageDto(Message m, Long me) {
+        SharedTrainingDto training = m.getCheckInId() == null ? null : trainingsOf(List.of(m)).get(m.getCheckInId());
         return new MessageDto(m.getId(), m.getSenderId(), m.getSenderId().equals(me), m.getContent(),
-                m.getCreatedAt());
+                m.getCreatedAt(), training);
+    }
+
+    /** The trainings these messages carry, by check-in id (one lookup for the page). */
+    private Map<Long, SharedTrainingDto> trainingsOf(List<Message> messages) {
+        List<Long> ids = messages.stream().map(Message::getCheckInId).filter(java.util.Objects::nonNull).distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        var checkIns = checkInRepository.findAllById(ids);
+        Map<Long, User> authors = userRepository
+                .findAllById(checkIns.stream().map(com.bjjflow.backend.checkins.CheckIn::getUserId).distinct().toList())
+                .stream().collect(Collectors.toMap(User::getId, Function.identity()));
+        Map<Long, SharedTrainingDto> out = new HashMap<>();
+        for (var c : checkIns) {
+            User a = authors.get(c.getUserId());
+            boolean available = "PUBLIC".equals(c.getVisibility()) && a != null;
+            out.put(c.getId(), available
+                    ? new SharedTrainingDto(c.getId(), true, a.getId(), a.getDisplayName(),
+                            a.getAvatarKey() == null ? null : mediaStorage.urlFor(a.getAvatarKey()), c.getTitle(),
+                            c.getSessionType(), c.getDurationMinutes(),
+                            c.getPhotoKey() == null ? null : mediaStorage.urlFor(c.getPhotoKey()))
+                    : new SharedTrainingDto(c.getId(), false, null, null, null, null, null, null, null));
+        }
+        // Deleted since: still a card, marked unavailable.
+        for (Long id : ids) {
+            out.putIfAbsent(id, new SharedTrainingDto(id, false, null, null, null, null, null, null, null));
+        }
+        return out;
     }
 
     private void maybeBotReply(Conversation conv, Long sender) {

@@ -29,6 +29,8 @@ export type FeedItem = {
   durationMinutes: number | null;
   date: string;
   createdAt: string;
+  /** Absent from older servers. */
+  title?: string | null;
   notes: string | null;
   photoUrl: string | null;
   landed: number;
@@ -38,7 +40,20 @@ export type FeedItem = {
   commentCount: number;
   shareCount: number;
   likedByMe: boolean;
+  /** The fields below are absent from older servers. */
+  /** Whether you follow the author (false on your own). */
+  followingAuthor?: boolean;
+  repostCount?: number;
+  repostedByMe?: boolean;
+  /** Up to two people who liked it, people you follow first ("Curtido por ..."). */
+  likedBy?: FeedAuthor[];
+  /** On "Seguindo": someone you follow reposted it. */
+  repostedBy?: FeedAuthor | null;
+  repostedAt?: string | null;
 };
+
+/** One row of the "Curtidas" / "Reposts" list. */
+export type FeedPerson = { person: FeedAuthor; followedByMe: boolean; me: boolean };
 
 export type FeedComment = {
   id: number;
@@ -53,6 +68,8 @@ export type FeedPage = {
   nextCursor: number | null;
   /** Global feed only: gyms' public posts from the same stretch of time as items. */
   gymPosts?: PublicGymPost[];
+  /** "Seguindo" only: reposts by people you follow, from the same stretch of time (sort by repostedAt). */
+  reposts?: FeedItem[];
 };
 
 /** 'all' = every public session; 'following' = people you follow, plus you ("Seguindo"). */
@@ -89,6 +106,41 @@ export async function toggleFeedLike(checkInId: number): Promise<{ liked: boolea
 
 export async function shareFeedItem(checkInId: number): Promise<{ shareCount: number } | Queued> {
   return offlineWrite<{ shareCount: number }>({ method: 'post', url: `/feed/${checkInId}/share`, label: 'offline.label.share', invalidate: [['communityFeed']] });
+}
+
+export async function toggleFeedRepost(checkInId: number): Promise<{ reposted: boolean; repostCount: number }> {
+  const { data } = await api.post<{ reposted: boolean; repostCount: number }>(`/feed/${checkInId}/repost`);
+  return data;
+}
+
+/** Who liked it, newest first. */
+export async function getFeedLikers(checkInId: number): Promise<FeedPerson[]> {
+  const { data } = await api.get<FeedPerson[]>(`/feed/${checkInId}/likes`);
+  return data;
+}
+
+/** Who reposted it, newest first. */
+export async function getFeedReposters(checkInId: number): Promise<FeedPerson[]> {
+  const { data } = await api.get<FeedPerson[]>(`/feed/${checkInId}/reposts`);
+  return data;
+}
+
+/** One training as a card (opened from chat). */
+export async function getFeedItem(checkInId: number): Promise<FeedItem> {
+  const { data } = await api.get<FeedItem>(`/feed/${checkInId}`);
+  return data;
+}
+
+/** People you follow: who you can send a training to. */
+export async function getFollowingPeople(): Promise<FeedAuthor[]> {
+  const { data } = await api.get<FeedAuthor[]>('/feed/people/following');
+  return data;
+}
+
+/** "Send" in BJJ Flow chat: a training card to each person, then the note. */
+export async function sendTrainingTo(checkInId: number, userIds: number[], message?: string): Promise<{ shareCount: number }> {
+  const { data } = await api.post<{ shareCount: number }>(`/feed/${checkInId}/send`, { userIds, message: message || undefined });
+  return data;
 }
 
 export async function getFeedComments(checkInId: number): Promise<FeedComment[]> {

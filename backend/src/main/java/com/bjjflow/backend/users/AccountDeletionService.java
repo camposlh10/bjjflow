@@ -59,6 +59,8 @@ public class AccountDeletionService {
         String myCheckIns = "(select id from check_ins where user_id = :u)";
         run(u, "delete from check_in_likes where user_id = :u or check_in_id in " + myCheckIns);
         run(u, "delete from check_in_comments where user_id = :u or check_in_id in " + myCheckIns);
+        run(u, "delete from check_in_reposts where user_id = :u or check_in_id in " + myCheckIns);
+        run(u, "update messages set check_in_id = null where check_in_id in " + myCheckIns);
         run(u, "delete from submission_logs where user_id = :u or check_in_id in " + myCheckIns);
         run(u, "delete from pain_logs where user_id = :u");
         run(u, "delete from pain_assessments where user_id = :u");
@@ -81,7 +83,7 @@ public class AccountDeletionService {
 
         // The rest of what is the person's own.
         for (String table : List.of("user_photos", "user_events", "user_medals", "technique_favorites",
-                "personal_techniques", "notifications", "push_tokens", "password_reset_tokens",
+                "personal_techniques", "notifications", "push_tokens", "password_reset_tokens", "email_verification_codes",
                 "oauth_accounts", "refresh_tokens", "mfa_recovery_codes", "user_rhythms", "nudges",
                 "feedback", "idempotency_records", "gym_join_requests", "gym_reviews", "match_posts",
                 "rating_events", "player_ratings", "gym_members")) {

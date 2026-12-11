@@ -6,9 +6,10 @@ import { Image, Pressable, Share, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
 import type { FeedItem, FeedPage } from '../api/feed';
-import { shareFeedItem, toggleFeedLike } from '../api/feed';
+import { shareFeedItem, toggleFeedLike, toggleFeedRepost } from '../api/feed';
+import { followUser, unfollowUser } from '../api/users';
 import { resolveMediaUrl } from '../api/posts';
-import ActionButton from './ActionButton';
+import { FeedSocialBar, FollowButton, RepostLine } from './FeedSocial';
 import { rankBarColorFor } from '../constants/belts';
 import { submissionStyle } from '../constants/submissions';
 import { t, tf } from '../i18n';
@@ -72,30 +73,64 @@ export function FeedPhoto({ url }: { url: string }) {
  */
 export function useFeedItemActions(item: FeedItem) {
   const queryClient = useQueryClient();
-  const patch = (fn: (it: FeedItem) => FeedItem) =>
+  /** Applies fn to every cached copy of a training the predicate picks (feeds, reposts, the detail). */
+  const patchWhere = (pick: (it: FeedItem) => boolean, fn: (it: FeedItem) => FeedItem) => {
+    const map = (it: FeedItem) => (pick(it) ? fn(it) : it);
     queryClient.setQueriesData<InfiniteData<FeedPage>>({ queryKey: ['communityFeed'] }, (old) =>
       old?.pages
         ? {
             ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              items: page.items.map((it) => (it.checkInId === item.checkInId ? fn(it) : it)),
-            })),
+            pages: old.pages.map((page) => ({ ...page, items: page.items.map(map), reposts: page.reposts?.map(map) })),
           }
         : old,
     );
+    queryClient.setQueriesData<FeedItem>({ queryKey: ['feedItem'] }, (old) => (old ? map(old) : old));
+  };
+  const patch = (fn: (it: FeedItem) => FeedItem) => patchWhere((it) => it.checkInId === item.checkInId, fn);
+  const snapshot = () => [
+    ...queryClient.getQueriesData({ queryKey: ['communityFeed'] }),
+    ...queryClient.getQueriesData({ queryKey: ['feedItem'] }),
+  ];
+  const restore = (prev?: ReturnType<typeof snapshot>) => prev?.forEach(([key, data]) => queryClient.setQueryData(key, data));
 
   const like = useMutation({
     mutationFn: () => toggleFeedLike(item.checkInId),
     onMutate: () => {
-      const prev = queryClient.getQueriesData<InfiniteData<FeedPage>>({ queryKey: ['communityFeed'] });
+      const prev = snapshot();
       patch((it) => ({ ...it, likedByMe: !it.likedByMe, likeCount: it.likeCount + (it.likedByMe ? -1 : 1) }));
       return { prev };
     },
-    onError: (_e, _v, ctx) => {
-      ctx?.prev.forEach(([key, data]) => queryClient.setQueryData(key, data));
-    },
+    onError: (_e, _v, ctx) => restore(ctx?.prev),
   });
+
+  const repost = useMutation({
+    mutationFn: () => toggleFeedRepost(item.checkInId),
+    onMutate: () => {
+      const prev = snapshot();
+      patch((it) => ({
+        ...it,
+        repostedByMe: !it.repostedByMe,
+        repostCount: Math.max(0, (it.repostCount ?? 0) + (it.repostedByMe ? -1 : 1)),
+      }));
+      return { prev };
+    },
+    onSuccess: (res) => patch((it) => ({ ...it, repostedByMe: res.reposted, repostCount: res.repostCount })),
+    onError: (_e, _v, ctx) => restore(ctx?.prev),
+  });
+
+  /** Follow/unfollow the author: every card of theirs updates. */
+  const follow = useMutation({
+    mutationFn: (on: boolean) => (on ? followUser(item.author.id) : unfollowUser(item.author.id)),
+    onMutate: (on) => {
+      const prev = snapshot();
+      patchWhere((it) => it.author.id === item.author.id, (it) => ({ ...it, followingAuthor: on }));
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => restore(ctx?.prev),
+  });
+
+  /** After "send" in chat: the card's send number goes up by the people it went to. */
+  const addSends = (shareCount: number) => patch((it) => ({ ...it, shareCount }));
 
   const meId = useAuthStore((s) => s.user?.id);
   const shareTraining = useShareCard((s) => s.shareTraining);
@@ -117,7 +152,7 @@ export function useFeedItemActions(item: FeedItem) {
     }
   };
 
-  return { like, onShare };
+  return { like, repost, follow, addSends, onShare, mine: item.author.id === meId };
 }
 
 export default function TrainingCard({
@@ -136,10 +171,9 @@ export default function TrainingCard({
   // malformed row can't crash the whole feed (the app-wide ErrorBoundary).
   const finishes = (item.submissions ?? []).filter((s) => s.direction === 'HIT');
   const openProfile = onPressAuthor && author ? () => onPressAuthor(author.id) : undefined;
-  const { like, onShare } = useFeedItemActions(item);
-
   return (
     <View style={styles.card}>
+      {item.repostedBy ? <RepostLine item={item} /> : null}
       {/* Author header — name + avatar open the profile */}
       <View style={styles.header}>
         <Pressable onPress={openProfile} hitSlop={4}>
@@ -184,11 +218,12 @@ export default function TrainingCard({
             </Text>
           </View>
         </Pressable>
-        <Icon name="karate" size={22} color={palette.primary} />
+        <FollowButton item={item} fallback={<Icon name="karate" size={22} color={palette.primary} />} />
       </View>
 
-      {/* Title */}
-      <Text style={styles.title}>{sessionLabel(item.sessionType)}</Text>
+      {/* Title: the member's own, or the session type. */}
+      <Text style={styles.title}>{item.title || sessionLabel(item.sessionType)}</Text>
+      {item.title ? <Text style={styles.subtitle}>{sessionLabel(item.sessionType)}</Text> : null}
 
       {/* Strava-style stat columns */}
       <View style={styles.stats}>
@@ -229,24 +264,7 @@ export default function TrainingCard({
         </View>
       )}
 
-      {showActions && (
-        <View style={styles.actions}>
-          <ActionButton
-            icon={item.likedByMe ? 'heart' : 'heart-outline'}
-            count={item.likeCount}
-            color={item.likedByMe ? palette.primary : palette.textSecondary}
-            onPress={() => like.mutate()}
-            accessibilityLabel={t('a11y.like')}
-          />
-          <ActionButton
-            icon="comment-outline"
-            count={item.commentCount}
-            onPress={() => onPressComment?.(item)}
-            accessibilityLabel={t('a11y.comment')}
-          />
-          <ActionButton icon="share-outline" count={item.shareCount} onPress={onShare} accessibilityLabel={t('a11y.share')} />
-        </View>
-      )}
+      {showActions && <FeedSocialBar item={item} onComment={() => onPressComment?.(item)} onPressPerson={onPressAuthor} />}
     </View>
   );
 }
@@ -264,6 +282,7 @@ const styles = makeStyles(() => ({
   meta: { color: palette.textSecondary, fontSize: 11 },
 
   title: { color: palette.textPrimary, fontSize: 16, fontWeight: 'bold' },
+  subtitle: { color: palette.textSecondary, fontSize: 12, marginTop: 2 },
 
   stats: { flexDirection: 'row', alignItems: 'center' },
   stat: { flex: 1 },

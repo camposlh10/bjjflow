@@ -18,12 +18,27 @@ export type Conversation = {
   unread: number;
 };
 
+/** A training sent from the feed, shown as a card in the chat. */
+export type SharedTraining = {
+  checkInId: number;
+  /** False once it was made private (a deleted one arrives as a plain message). */
+  available: boolean;
+  authorId: number | null;
+  authorName: string | null;
+  authorAvatarUrl: string | null;
+  title: string | null;
+  sessionType: string | null;
+  durationMinutes: number | null;
+  photoUrl: string | null;
+};
+
 export type DirectMessage = {
   id: number;
   senderId: number;
   fromMe: boolean;
   content: string;
   createdAt: string;
+  training?: SharedTraining | null;
 };
 
 export async function getConversations(): Promise<Conversation[]> {

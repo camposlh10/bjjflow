@@ -66,6 +66,43 @@ public class CommunityFeedController {
         return feedService.toggleLike(userId(auth), id);
     }
 
+    /** People the caller follows (the send sheet). Declared before /{id} so "people" isn't read as an id. */
+    @GetMapping("/people/following")
+    public List<com.bjjflow.backend.feed.CommunityFeedDtos.FeedAuthorDto> followingPeople(Authentication auth) {
+        return feedService.followingPeople(userId(auth));
+    }
+
+    /** One training as a feed card (a training sent in chat, a notification). */
+    @GetMapping("/{id}")
+    public com.bjjflow.backend.feed.CommunityFeedDtos.FeedItemDto item(Authentication auth, @PathVariable Long id) {
+        return feedService.item(userId(auth), id);
+    }
+
+    @PostMapping("/{id}/repost")
+    public com.bjjflow.backend.feed.CommunityFeedDtos.RepostResponse repost(Authentication auth, @PathVariable Long id) {
+        return feedService.toggleRepost(userId(auth), id);
+    }
+
+    /** Who liked it, newest first ("Curtidas"). */
+    @GetMapping("/{id}/likes")
+    public List<com.bjjflow.backend.feed.CommunityFeedDtos.PersonDto> likes(Authentication auth, @PathVariable Long id) {
+        return feedService.likers(userId(auth), id);
+    }
+
+    /** Who reposted it, newest first. */
+    @GetMapping("/{id}/reposts")
+    public List<com.bjjflow.backend.feed.CommunityFeedDtos.PersonDto> reposts(Authentication auth, @PathVariable Long id) {
+        return feedService.reposters(userId(auth), id);
+    }
+
+    /** "Send": to people in BJJ Flow chat. */
+    @PostMapping("/{id}/send")
+    public ShareResponse send(Authentication auth, @PathVariable Long id,
+            @jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody
+            com.bjjflow.backend.feed.CommunityFeedDtos.SendTrainingRequest request) {
+        return feedService.sendToPeople(userId(auth), id, request.userIds(), request.message());
+    }
+
     @PostMapping("/{id}/share")
     public ShareResponse share(Authentication auth, @PathVariable Long id) {
         return feedService.share(userId(auth), id);
