@@ -6,6 +6,7 @@ import { ActivityIndicator, Button, Text, TextInput } from 'react-native-paper';
 import { apiErrorMessage } from '../api/auth';
 import { changeEmail, changePassword, getSettings } from '../api/users';
 import { t } from '../i18n';
+import { useAuthStore } from '../store/authStore';
 import { makeStyles, palette } from '../theme/theme';
 
 export default function AccountScreen() {
@@ -21,9 +22,15 @@ export default function AccountScreen() {
     mutationFn: () => changeEmail(emailPassword, newEmail.trim()),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['settings'] });
+      const user = useAuthStore.getState().user;
       setNewEmail('');
       setEmailPassword('');
-      Alert.alert(t('account.email.saved'));
+      // The new address needs its code: the app switches to the confirm screen.
+      if (user) {
+        useAuthStore.getState().setUser({ ...user, email: newEmail.trim().toLowerCase(), emailVerified: false });
+      } else {
+        Alert.alert(t('account.email.saved'));
+      }
     },
     onError: (e) => Alert.alert(apiErrorMessage(e)),
   });

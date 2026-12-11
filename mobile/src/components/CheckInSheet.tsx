@@ -19,6 +19,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Button, Text, TextInput } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { apiErrorMessage } from '../api/auth';
 import { CheckInSubmission, Visibility, todayLocalDate } from '../api/checkins';
@@ -31,6 +32,8 @@ import { newClientId, submitCheckIn } from '../offline/outbox';
 import { queryClient } from '../queryClient';
 import { t, tf } from '../i18n';
 import { useAuthStore } from '../store/authStore';
+import { useCheckInSheet } from '../store/checkInSheetStore';
+import { formatElapsed, useRecording } from '../store/recordingStore';
 import { useShareCard } from '../store/shareCardStore';
 import { makeStyles, palette } from '../theme/theme';
 import DateField from './DateField';
@@ -47,6 +50,7 @@ function sameDay(a: Date, b: Date) {
 function durationLabel(d: number) {
   const h = Math.floor(d / 60);
   const m = d % 60;
+  if (h === 0) return `${m}min`;
   return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, '0')}`;
 }
 
@@ -104,6 +108,7 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
   const [subDir, setSubDir] = useState<Direction>('HIT');
   const [hit, setHit] = useState<Record<string, number>>({});
   const [conceded, setConceded] = useState<Record<string, number>>({});
+  const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [visibility, setVisibility] = useState<Visibility>('PRIVATE');
   const [photo, setPhoto] = useState<{ key: string; uri: string } | null>(null);
@@ -124,6 +129,32 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
       })
       .catch(() => undefined);
   }, [visible]);
+  // A finished live recording opens the sheet with its type, time and day filled in.
+  const prefill = useCheckInSheet((s) => s.prefill);
+  // After a live recording the form takes the whole screen, details open, like Strava's save page.
+  // Latched while visible: closing clears the prefill, and the page shouldn't turn into a sheet mid-slide.
+  const fullRef = useRef(false);
+  if (visible) fullRef.current = !!prefill?.fromRecording;
+  const full = fullRef.current;
+  const insets = useSafeAreaInsets();
+  // A recording's draft (closed without saving) must not leak into a normal "Registrar treino".
+  const recordingDraft = useRef(false);
+  useEffect(() => {
+    if (!visible) return;
+    if (prefill) {
+      setSessionType(prefill.sessionType);
+      setDuration(prefill.durationMinutes);
+      setDate(prefill.date);
+      setPickingDate(false);
+      recordingDraft.current = true;
+    } else if (recordingDraft.current) {
+      reset();
+      recordingDraft.current = false;
+    }
+    // reset only touches state setters
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, prefill]);
+
   const chooseVisibility = (v: Visibility) => {
     setVisibility(v);
     AsyncStorage.setItem(VISIBILITY_KEY, v).catch(() => undefined);
@@ -136,6 +167,7 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
     setSubDir('HIT');
     setHit({});
     setConceded({});
+    setTitle('');
     setNotes('');
     setPhoto(null);
     setPain({});
@@ -192,6 +224,7 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
       durationMinutes: duration ?? null,
       date: localDate(date),
       createdAt: new Date().toISOString(),
+      title: title.trim() || null,
       notes: notes.trim() || null,
       photoUrl: photo?.uri ?? null,
       landed: count('HIT'),
@@ -221,6 +254,7 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
         date: localDate(date),
         sessionType,
         durationMinutes: duration,
+        title: title.trim() || undefined,
         notes: notes.trim() || undefined,
         visibility,
         photoKey: photo?.key,
@@ -233,6 +267,9 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
     onSuccess: ({ outcome, item }) => {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       clientId.current = newClientId();
+      if (useCheckInSheet.getState().prefill?.fromRecording) {
+        useRecording.getState().clear();
+      }
       reset();
       onClose();
       // "Saved" (or "saved, sent when you're back online") with a button to share
@@ -270,21 +307,65 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
     });
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent={!full} animationType="slide" onRequestClose={onClose} statusBarTranslucent={full}>
       <KeyboardAvoidingView style={styles.kav} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {/* Dimmed area ABOVE the sheet dismisses on tap. It's a sibling (not a
             wrapper), so nothing competes with the ScrollView for the scroll gesture. */}
-        <Pressable style={styles.dismissArea} onPress={onClose} accessibilityLabel={t('a11y.close')} />
-        <View style={styles.sheet}>
-            <View style={styles.handle} />
-            <Text style={styles.title}>{t('checkin.sheet.title')}</Text>
+        {!full && <Pressable style={styles.dismissArea} onPress={onClose} accessibilityLabel={t('a11y.close')} />}
+        <View style={full ? [styles.page, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }] : styles.sheet}>
+            {full ? (
+              <View style={styles.pageHeader}>
+                <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('a11y.close')}>
+                  <Icon name="close" size={24} color={palette.textPrimary} />
+                </Pressable>
+                <Text style={styles.pageTitle}>{t('record.saveTitle')}</Text>
+                <View style={{ width: 24 }} />
+              </View>
+            ) : (
+              <>
+                <View style={styles.handle} />
+                <Text style={styles.title}>{t('checkin.sheet.title')}</Text>
+              </>
+            )}
             <ScrollView
               showsVerticalScrollIndicator={false}
-              style={[styles.scroll, { maxHeight: height * 0.7 }]}
+              style={full ? styles.pageScroll : [styles.scroll, { maxHeight: height * 0.7 }]}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               automaticallyAdjustKeyboardInsets
               contentContainerStyle={{ paddingBottom: 24 }}>
+            {full && prefill?.elapsedMs != null && (
+              <View style={styles.summary}>
+                <Text style={styles.summaryTime}>{formatElapsed(prefill.elapsedMs)}</Text>
+                <Text style={styles.summaryLabel}>
+                  {t('record.matTime')} · {TYPES.find((x) => x.key === sessionType)?.label ?? ''}
+                </Text>
+              </View>
+            )}
+            {/* Title and description: what shows on the feed card. Full page: description here too. */}
+            <TextInput
+              mode="outlined"
+              label={t('checkin.sheet.title.label')}
+              value={title}
+              onChangeText={setTitle}
+              placeholder={t('checkin.sheet.title.placeholder')}
+              maxLength={80}
+              returnKeyType="next"
+              style={styles.titleInput}
+            />
+            {full && (
+              <TextInput
+                mode="outlined"
+                label={t('checkin.sheet.description')}
+                value={notes}
+                onChangeText={setNotes}
+                placeholder={t('checkin.sheet.description.placeholder')}
+                maxLength={2000}
+                multiline
+                numberOfLines={4}
+                style={[styles.notes, styles.description]}
+              />
+            )}
             {/* Day: today / yesterday cover almost every session; a calendar for the rest. */}
             <Text style={styles.label}>{t('checkin.sheet.date')}</Text>
             <View style={styles.chips}>
@@ -339,7 +420,8 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
             {/* Duration */}
             <Text style={styles.label}>{t('checkin.sheet.duration')}</Text>
             <View style={styles.chips}>
-              {DURATIONS.map((d) => (
+              {/* A recorded time that isn't one of the presets shows as its own chip. */}
+              {(DURATIONS.includes(duration) ? DURATIONS : [duration, ...DURATIONS]).map((d) => (
                 <Pressable key={d} style={[styles.chip, duration === d && styles.chipOn]} onPress={() => setDuration(d)}>
                   <Text style={[styles.chipText, duration === d && styles.chipTextOn]}>
                     {durationLabel(d)}
@@ -349,7 +431,7 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
             </View>
 
             {/* Optional details */}
-            <Section icon="karate" title={t('checkin.section.subs')} summary={subsSummary} open={openSection === 'subs'} onToggle={() => toggle('subs')}>
+            <Section icon="karate" title={t('checkin.section.subs')} summary={subsSummary} open={full || openSection === 'subs'} onToggle={() => toggle('subs')}>
             <View style={styles.subToggle}>
               <Pressable
                 style={[styles.segBtn, subDir === 'HIT' && styles.segBtnOn]}
@@ -387,7 +469,7 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
             </Section>
 
             {/* Pain / injury — slide through regions, pick one, then set 0-10 */}
-            <Section icon="bandage" title={t('checkin.section.pain')} summary={painSummary} open={openSection === 'pain'} onToggle={() => toggle('pain')}>
+            <Section icon="bandage" title={t('checkin.section.pain')} summary={painSummary} open={full || openSection === 'pain'} onToggle={() => toggle('pain')}>
             <Text style={styles.painHint}>{t('checkin.pain.hint')}</Text>
             <ScrollView
               horizontal
@@ -437,16 +519,25 @@ export default function CheckInSheet({ visible, onClose }: { visible: boolean; o
             )}
             </Section>
 
-            <Section icon="note-text-outline" title={t('checkin.section.notes')} summary={notesSummary} open={openSection === 'notes'} onToggle={() => toggle('notes')}>
-            <TextInput
-              mode="outlined"
-              value={notes}
-              onChangeText={setNotes}
-              placeholder={t('checkin.sheet.notes.placeholder')}
-              multiline
-              numberOfLines={2}
-              style={styles.notes}
-            />
+            <Section
+              icon={full ? 'camera-plus-outline' : 'note-text-outline'}
+              title={full ? t('checkin.section.photoOnly') : t('checkin.section.notes')}
+              summary={full ? (photo ? t('checkin.section.photo') : t('checkin.section.none')) : notesSummary}
+              open={full || openSection === 'notes'}
+              onToggle={() => toggle('notes')}>
+            {!full && (
+              <TextInput
+                mode="outlined"
+                label={t('checkin.sheet.description')}
+                value={notes}
+                onChangeText={setNotes}
+                placeholder={t('checkin.sheet.notes.placeholder')}
+                maxLength={2000}
+                multiline
+                numberOfLines={2}
+                style={styles.notes}
+              />
+            )}
 
             {/* Training photo */}
             <Text style={styles.label}>{t('checkin.sheet.photo')}</Text>
@@ -523,6 +614,20 @@ const styles = makeStyles(() => ({
     paddingBottom: 28,
     maxHeight: '88%',
   },
+  page: { flex: 1, backgroundColor: palette.background, paddingHorizontal: 20 },
+  pageHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 44, marginBottom: 4 },
+  pageTitle: { color: palette.textPrimary, fontSize: 17, fontWeight: 'bold' },
+  pageScroll: { flex: 1 },
+  summary: {
+    alignItems: 'center',
+    backgroundColor: palette.surface,
+    borderRadius: 16,
+    paddingVertical: 18,
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  summaryTime: { color: palette.textPrimary, fontSize: 40, fontWeight: 'bold', fontVariant: ['tabular-nums'] },
+  summaryLabel: { color: palette.textSecondary, fontSize: 13, marginTop: 2 },
   handle: { width: 36, height: 4, borderRadius: 999, backgroundColor: palette.outline, alignSelf: 'center', marginBottom: 12 },
   title: { color: palette.textPrimary, fontSize: 16, fontWeight: 'bold', textAlign: 'center', marginBottom: 14 },
   // flexShrink lets the list shrink to fit the maxHeight-capped sheet so it can
@@ -572,6 +677,8 @@ const styles = makeStyles(() => ({
   painScaleText: { color: '#fff', fontWeight: '700', fontSize: 12 },
   painHint: { color: palette.textSecondary, fontSize: 11, textAlign: 'center', marginTop: 4, marginBottom: 4 },
   notes: { backgroundColor: palette.surface, marginBottom: 10 },
+  titleInput: { backgroundColor: palette.surface, marginBottom: 10 },
+  description: { minHeight: 110 },
   photoWrap: { marginBottom: 6, borderRadius: 12, overflow: 'hidden' },
   photo: { width: '100%', height: 170, borderRadius: 12 },
   photoRemove: {

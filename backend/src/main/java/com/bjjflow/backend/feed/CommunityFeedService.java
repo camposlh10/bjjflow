@@ -24,6 +24,8 @@ import com.bjjflow.backend.feed.CommunityFeedDtos.FeedItemDto;
 import com.bjjflow.backend.feed.CommunityFeedDtos.FeedPage;
 import com.bjjflow.backend.feed.CommunityFeedDtos.FeedSubmissionDto;
 import com.bjjflow.backend.feed.CommunityFeedDtos.LikeResponse;
+import com.bjjflow.backend.feed.CommunityFeedDtos.PersonDto;
+import com.bjjflow.backend.feed.CommunityFeedDtos.RepostResponse;
 import com.bjjflow.backend.feed.CommunityFeedDtos.ShareResponse;
 import com.bjjflow.backend.feed.CommunityFeedDtos.TrainingDayDto;
 import com.bjjflow.backend.storage.MediaStorage;
@@ -52,6 +54,13 @@ public class CommunityFeedService {
     private final com.bjjflow.backend.social.FollowRepository followRepository;
     private final com.bjjflow.backend.notifications.NotificationService notificationService;
     private final com.bjjflow.backend.posts.PostService postService;
+    private final CheckInRepostRepository repostRepository;
+    private final com.bjjflow.backend.messages.ConversationService conversationService;
+
+    /** Reposts attached to one page of "Seguindo", at most. */
+    private static final int MAX_REPOSTS = 20;
+    /** Longest "Curtidas" / "Reposts" list. */
+    private static final int MAX_PEOPLE = 200;
 
     /** Gym posts attached to one page of the global feed, at most. */
     private static final int MAX_GYM_POSTS = 20;
@@ -85,7 +94,15 @@ public class CommunityFeedService {
                 .collect(Collectors.toSet());
         FeedPage page = toPage(requesterId, checkIns, limit, privateUsers);
         if (following) {
-            return page;
+            // Reposts by the same people, from the same stretch of time as this page's trainings.
+            java.time.Instant to = cursor == null
+                    ? java.time.Instant.now().plusSeconds(60)
+                    : checkInRepository.findById(cursor).map(CheckIn::getCreatedAt).orElse(java.time.Instant.now());
+            java.time.Instant from = page.nextCursor() != null && !checkIns.isEmpty()
+                    ? checkIns.get(checkIns.size() - 1).getCreatedAt()
+                    : java.time.Instant.EPOCH;
+            return new FeedPage(page.items(), page.nextCursor(), List.of(),
+                    repostsFor(requesterId, authorIdsOf(requesterId), from, to));
         }
         // The global feed also carries gyms' public posts from the same stretch of time:
         // newer than this page's oldest training (or any age, on the last page) and older
@@ -155,6 +172,19 @@ public class CommunityFeedService {
         if (checkIns.isEmpty()) {
             return new FeedPage(List.of(), null);
         }
+        List<FeedItemDto> items = toItems(requesterId, checkIns, hiddenAuthors, null, null);
+        // Continue the next page from the OLDEST fetched id (not the last shown one)
+        // so private-author rows we filtered out are never skipped or duplicated.
+        Long nextCursor = checkIns.size() == limit ? checkIns.get(checkIns.size() - 1).getId() : null;
+        return new FeedPage(items, nextCursor);
+    }
+
+    /** The cards for these trainings; with the two maps, each card says who reposted it and when. */
+    private List<FeedItemDto> toItems(Long requesterId, List<CheckIn> checkIns, Set<Long> hiddenAuthors,
+            Map<Long, FeedAuthorDto> repostedBy, Map<Long, java.time.Instant> repostedAt) {
+        if (checkIns.isEmpty()) {
+            return List.of();
+        }
         Set<Long> userIds = checkIns.stream().map(CheckIn::getUserId).collect(Collectors.toSet());
         Map<Long, FeedAuthorDto> authors = authorMap(userIds);
 
@@ -164,6 +194,10 @@ public class CommunityFeedService {
         Map<Long, Long> likeCounts = toCountMap(likeRepository.countByCheckInIds(checkInIds));
         Map<Long, Long> commentCounts = toCountMap(commentRepository.countByCheckInIds(checkInIds));
         Set<Long> liked = new HashSet<>(likeRepository.likedCheckInIds(requesterId, checkInIds));
+        Map<Long, Long> repostCounts = toCountMap(repostRepository.countByCheckInIds(checkInIds));
+        Set<Long> reposted = new HashSet<>(repostRepository.repostedCheckInIds(requesterId, checkInIds));
+        Set<Long> following = new HashSet<>(followRepository.findFollowingIds(requesterId));
+        Map<Long, List<FeedAuthorDto>> likedBy = likedByPreview(requesterId, checkIns, likeCounts, following);
 
         List<FeedItemDto> items = new ArrayList<>(checkIns.size());
         for (CheckIn c : checkIns) {
@@ -183,6 +217,7 @@ public class CommunityFeedService {
                     c.getDurationMinutes(),
                     c.getCheckDate(),
                     c.getCreatedAt(),
+                    c.getTitle(),
                     c.getNotes(),
                     c.getPhotoKey() == null ? null : mediaStorage.urlFor(c.getPhotoKey()),
                     sumQty(subs, "HIT"),
@@ -191,12 +226,15 @@ public class CommunityFeedService {
                     likeCounts.getOrDefault(c.getId(), 0L),
                     commentCounts.getOrDefault(c.getId(), 0L),
                     c.getShareCount() == null ? 0 : c.getShareCount(),
-                    liked.contains(c.getId())));
+                    liked.contains(c.getId()),
+                    following.contains(c.getUserId()),
+                    repostCounts.getOrDefault(c.getId(), 0L),
+                    reposted.contains(c.getId()),
+                    likedBy.getOrDefault(c.getId(), List.of()),
+                    repostedBy == null ? null : repostedBy.getOrDefault(c.getId(), null),
+                    repostedAt == null ? null : repostedAt.get(c.getId())));
         }
-        // Continue the next page from the OLDEST fetched id (not the last shown one)
-        // so private-author rows we filtered out are never skipped or duplicated.
-        Long nextCursor = checkIns.size() == limit ? checkIns.get(checkIns.size() - 1).getId() : null;
-        return new FeedPage(items, nextCursor);
+        return items;
     }
 
     @Transactional
@@ -252,6 +290,177 @@ public class CommunityFeedService {
         notifyActor(checkIn.getUserId(), userId, "comentou no seu treino.", checkInId);
         FeedAuthorDto author = authorMap(Set.of(userId)).getOrDefault(userId, fallbackAuthor(userId));
         return new FeedCommentDto(comment.getId(), author, comment.getContent(), comment.getCreatedAt());
+    }
+
+    /** The people whose trainings and reposts fill "Seguindo": everyone followed, plus the viewer. */
+    private Set<Long> authorIdsOf(Long requesterId) {
+        Set<Long> ids = new HashSet<>(followRepository.findFollowingIds(requesterId));
+        ids.add(requesterId);
+        return ids;
+    }
+
+    /**
+     * Reposts by these people in (from, to], as cards marked with who reposted. A training
+     * reposted by several of them shows once, with the latest repost; private-account and
+     * no-longer-public trainings are skipped.
+     */
+    private List<FeedItemDto> repostsFor(Long requesterId, Set<Long> reposters, java.time.Instant from,
+            java.time.Instant to) {
+        List<CheckInRepost> reposts = repostRepository.findByUsersBetween(reposters, from, to,
+                PageRequest.of(0, MAX_REPOSTS * 2));
+        Map<Long, CheckInRepost> latest = new java.util.LinkedHashMap<>();
+        for (CheckInRepost r : reposts) {
+            latest.putIfAbsent(r.getCheckInId(), r);
+        }
+        if (latest.isEmpty()) {
+            return List.of();
+        }
+        List<CheckIn> checkIns = checkInRepository.findAllById(latest.keySet()).stream()
+                .filter(c -> "PUBLIC".equals(c.getVisibility()))
+                .toList();
+        Set<Long> privateUsers = userRepository
+                .findAllById(checkIns.stream().map(CheckIn::getUserId).collect(Collectors.toSet())).stream()
+                .filter(u -> Boolean.TRUE.equals(u.getPrivateAccount()))
+                .map(User::getId)
+                .collect(Collectors.toSet());
+        Map<Long, FeedAuthorDto> reposterDtos = authorMap(
+                latest.values().stream().map(CheckInRepost::getUserId).collect(Collectors.toSet()));
+        Map<Long, FeedAuthorDto> by = new java.util.HashMap<>();
+        Map<Long, java.time.Instant> at = new java.util.HashMap<>();
+        latest.forEach((checkInId, r) -> {
+            FeedAuthorDto who = reposterDtos.get(r.getUserId());
+            if (who != null) {
+                by.put(checkInId, who);
+                at.put(checkInId, r.getCreatedAt());
+            }
+        });
+        return toItems(requesterId, checkIns, privateUsers, by, at).stream()
+                .filter(i -> i.repostedBy() != null)
+                .sorted(java.util.Comparator.comparing(FeedItemDto::repostedAt).reversed())
+                .limit(MAX_REPOSTS)
+                .toList();
+    }
+
+    /** Up to two likers per training (not the viewer), people the viewer follows first. */
+    private Map<Long, List<FeedAuthorDto>> likedByPreview(Long requesterId, List<CheckIn> checkIns,
+            Map<Long, Long> likeCounts, Set<Long> following) {
+        Map<Long, List<Long>> ids = new java.util.HashMap<>();
+        if (!following.isEmpty()) {
+            for (CheckInLike l : likeRepository.likesBy(checkIns.stream().map(CheckIn::getId).toList(), following)) {
+                List<Long> list = ids.computeIfAbsent(l.getCheckInId(), k -> new ArrayList<>());
+                if (list.size() < 2) {
+                    list.add(l.getUserId());
+                }
+            }
+        }
+        for (CheckIn c : checkIns) {
+            List<Long> list = ids.computeIfAbsent(c.getId(), k -> new ArrayList<>());
+            if (list.size() >= 2 || likeCounts.getOrDefault(c.getId(), 0L) <= list.size()) {
+                continue;
+            }
+            for (CheckInLike l : likeRepository.findByCheckInIdOrderByIdDesc(c.getId(), PageRequest.of(0, 4))) {
+                if (list.size() < 2 && !l.getUserId().equals(requesterId) && !list.contains(l.getUserId())) {
+                    list.add(l.getUserId());
+                }
+            }
+        }
+        Map<Long, FeedAuthorDto> people = authorMap(
+                ids.values().stream().flatMap(List::stream).collect(Collectors.toSet()));
+        Map<Long, List<FeedAuthorDto>> out = new java.util.HashMap<>();
+        ids.forEach((checkInId, list) -> out.put(checkInId,
+                list.stream().map(people::get).filter(java.util.Objects::nonNull).toList()));
+        return out;
+    }
+
+    /** Everyone the viewer follows, by name: who to send a training to. */
+    @Transactional(readOnly = true)
+    public List<FeedAuthorDto> followingPeople(Long requesterId) {
+        return authorMap(followRepository.findFollowingIds(requesterId)).values().stream()
+                .sorted(java.util.Comparator.comparing(FeedAuthorDto::displayName, String.CASE_INSENSITIVE_ORDER))
+                .limit(MAX_PEOPLE * 2L)
+                .toList();
+    }
+
+    /** One training as a feed card (opened from a shared training in chat or a notification). */
+    @Transactional(readOnly = true)
+    public FeedItemDto item(Long requesterId, Long checkInId) {
+        CheckIn c = requirePublic(checkInId);
+        if (!canSeeSessionsOf(requesterId, c.getUserId())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "CHECKIN_NOT_FOUND", "Training not found");
+        }
+        return toItems(requesterId, List.of(c), Set.of(), null, null).stream().findFirst()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CHECKIN_NOT_FOUND", "Training not found"));
+    }
+
+    @Transactional
+    public RepostResponse toggleRepost(Long userId, Long checkInId) {
+        CheckIn checkIn = requirePublic(checkInId);
+        if (checkIn.getUserId().equals(userId)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CANNOT_REPOST_OWN", "You can't repost your own training");
+        }
+        boolean reposted;
+        if (repostRepository.existsByCheckInIdAndUserId(checkInId, userId)) {
+            repostRepository.deleteByCheckInIdAndUserId(checkInId, userId);
+            reposted = false;
+        } else {
+            CheckInRepost r = new CheckInRepost();
+            r.setCheckInId(checkInId);
+            r.setUserId(userId);
+            repostRepository.save(r);
+            reposted = true;
+            notifyActor(checkIn.getUserId(), userId, "repostou seu treino.", checkInId);
+        }
+        return new RepostResponse(reposted, repostRepository.countByCheckInId(checkInId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<PersonDto> likers(Long requesterId, Long checkInId) {
+        requirePublic(checkInId);
+        return people(requesterId, likeRepository.findByCheckInIdOrderByIdDesc(checkInId, PageRequest.of(0, MAX_PEOPLE))
+                .stream().map(CheckInLike::getUserId).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<PersonDto> reposters(Long requesterId, Long checkInId) {
+        requirePublic(checkInId);
+        return people(requesterId, repostRepository.findByCheckInIdOrderByIdDesc(checkInId, PageRequest.of(0, MAX_PEOPLE))
+                .stream().map(CheckInRepost::getUserId).toList());
+    }
+
+    private List<PersonDto> people(Long requesterId, List<Long> userIds) {
+        Map<Long, FeedAuthorDto> dtos = authorMap(userIds);
+        Set<Long> following = new HashSet<>(followRepository.findFollowingIds(requesterId));
+        return userIds.stream()
+                .filter(dtos::containsKey)
+                .map(id -> new PersonDto(dtos.get(id), following.contains(id), id.equals(requesterId)))
+                .toList();
+    }
+
+    /**
+     * "Send" in BJJ Flow chat: the training lands as a card in each person's conversation,
+     * followed by the note if there is one. Counts toward the card's send number.
+     */
+    @Transactional
+    public CommunityFeedDtos.ShareResponse sendToPeople(Long userId, Long checkInId, List<Long> recipients, String note) {
+        CheckIn checkIn = requirePublic(checkInId);
+        Set<Long> unique = new java.util.LinkedHashSet<>(recipients);
+        unique.remove(userId);
+        if (unique.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_RECIPIENT", "Pick someone to send it to");
+        }
+        String authorName = userRepository.findById(checkIn.getUserId()).map(User::getDisplayName).orElse("—");
+        String label = checkIn.getTitle() != null ? checkIn.getTitle() : "treino de " + authorName;
+        String text = note == null ? null : note.trim();
+        for (Long to : unique) {
+            Long conversationId = conversationService.start(userId, to).id();
+            conversationService.sendTraining(userId, conversationId, checkInId, "Enviou um treino: " + label);
+            if (text != null && !text.isEmpty()) {
+                conversationService.send(userId, conversationId, text);
+            }
+        }
+        checkIn.setShareCount((checkIn.getShareCount() == null ? 0 : checkIn.getShareCount()) + unique.size());
+        checkInRepository.save(checkIn);
+        return new CommunityFeedDtos.ShareResponse(checkIn.getShareCount());
     }
 
     /** Tell a training's author that someone liked/commented (skips self-actions). */

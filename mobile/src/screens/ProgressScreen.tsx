@@ -452,7 +452,7 @@ function LastTraining({
       </View>
       <View style={{ flex: 1 }}>
         <Text style={styles.lastTitle} numberOfLines={1}>
-          {last.notes?.trim() ? last.notes.trim() : sessionLabel(last.sessionType)}
+          {last.title?.trim() || last.notes?.trim() || sessionLabel(last.sessionType)}
         </Text>
         <Text style={styles.lastSub}>{sub}</Text>
       </View>

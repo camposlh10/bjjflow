@@ -18,6 +18,12 @@ public interface CheckInLikeRepository extends JpaRepository<CheckInLike, Long> 
     @Query("select l.checkInId, count(l) from CheckInLike l where l.checkInId in :ids group by l.checkInId")
     List<Object[]> countByCheckInIds(@Param("ids") Collection<Long> ids);
 
+    List<CheckInLike> findByCheckInIdOrderByIdDesc(Long checkInId, org.springframework.data.domain.Pageable page);
+
+    /** Likes on these trainings by these people (the "liked by" names, people you follow first). */
+    @Query("select l from CheckInLike l where l.checkInId in :ids and l.userId in :users order by l.id desc")
+    List<CheckInLike> likesBy(@Param("ids") Collection<Long> ids, @Param("users") Collection<Long> users);
+
     @Query("select l.checkInId from CheckInLike l where l.userId = :userId and l.checkInId in :ids")
     List<Long> likedCheckInIds(@Param("userId") Long userId, @Param("ids") Collection<Long> ids);
 }

@@ -15,6 +15,9 @@ import TrainingSavedPrompt from '../components/share/TrainingSavedPrompt';
 import ChallengeInvite from '../components/compete/ChallengeInvite';
 import SyncBridge from '../components/SyncBridge';
 import SyncStatus from '../components/SyncStatus';
+import RecordSheet from '../components/RecordSheet';
+import RecordingPill from '../components/RecordingPill';
+import { useRecording } from '../store/recordingStore';
 import { t } from '../i18n';
 import { useCheckInSheet } from '../store/checkInSheetStore';
 import GymNavigator, { type GymStackParamList } from './GymNavigator';
@@ -63,9 +66,14 @@ function TabIcon({ route, name, color }: { route: keyof AppTabsParamList; name: 
 
 export default function AppTabs() {
   const checkInOpen = useCheckInSheet((s) => s.visible);
-  const openCheckIn = useCheckInSheet((s) => s.open);
   const closeCheckIn = useCheckInSheet((s) => s.close);
+  const openRecorder = useRecording((s) => s.openScreen);
   const insets = useSafeAreaInsets();
+
+  // A recording survives the app being closed: pick it back up.
+  useEffect(() => {
+    useRecording.getState().hydrate();
+  }, []);
 
   return (
     <>
@@ -79,6 +87,7 @@ export default function AppTabs() {
         <ActiveTab.Provider value={props.state.routes[props.state.index]?.name}>
           <View>
             <SyncStatus />
+            <RecordingPill />
             <BottomTabBar {...props} />
           </View>
         </ActiveTab.Provider>
@@ -117,13 +126,13 @@ export default function AppTabs() {
         component={EmptyScreen}
         options={{
           tabBarLabel: '',
-          // "Criar": the raised red button opens the training check-in sheet.
+          // "Gravar": the raised red button opens the live recorder (Strava-style).
           tabBarButton: () => (
             <Pressable
-              onPress={openCheckIn}
+              onPress={openRecorder}
               style={styles.centerWrap}
               accessibilityRole="button"
-              accessibilityLabel={t('home.checkin.button')}>
+              accessibilityLabel={t('record.title')}>
               {({ pressed }) => (
                 <>
                   <View style={[styles.centerButton, pressed && styles.centerPressed]}>
@@ -153,6 +162,7 @@ export default function AppTabs() {
         }}
       />
     </Tab.Navigator>
+    <RecordSheet />
     <CheckInSheet visible={checkInOpen} onClose={closeCheckIn} />
     <RatingBurst />
     <TrainingSavedPrompt />

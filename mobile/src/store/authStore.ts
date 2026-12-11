@@ -22,6 +22,8 @@ export type User = {
   belt: Belt | null;
   admin?: boolean;
   pro?: boolean;
+  /** False until the person enters the code we emailed; missing on sessions saved by older builds. */
+  emailVerified?: boolean;
 };
 
 export type OnboardingAnswers = {
@@ -113,6 +115,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await clearPersistedCache();
     // Never send this user's unsent messages/check-ins under the next user's session.
     await import('../offline/outbox').then(({ useOutbox }) => useOutbox.getState().clear());
+    // A session being recorded belongs to this user too (also removes its notification).
+    await import('./recordingStore').then(({ useRecording }) => useRecording.getState().clear()).catch(() => undefined);
     set({ accessToken: null, refreshToken: null, user: null });
   },
 

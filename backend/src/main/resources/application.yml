@@ -117,6 +117,10 @@ app:
     # Sender for transactional email (password reset). Use a Resend-verified domain
     # in production; the resend.dev sandbox sender only delivers to your own account.
     from: ${APP_EMAIL_FROM:BJJ Flow <onboarding@resend.dev>}
+    # Email codes at sign-up: "auto" asks for them only once real email works
+    # (RESEND_API_KEY set), so sign-ups never wait for a code that can't arrive.
+    # "required" always asks; "off" never does.
+    verification: ${APP_EMAIL_VERIFICATION:auto}
 
 # AI verification (gym certificate triage). When anthropic.api-key is UNSET the
 # app uses a stub that routes every submission to manual review. Set via env:

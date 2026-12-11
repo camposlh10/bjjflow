@@ -27,7 +27,8 @@ export type ConversationParams = {
 export type HomeStackParamList = {
   /** search: open the people search (the profile's search button lands here). */
   HomeMain: { search?: boolean } | undefined;
-  FeedComments: { item: FeedItem };
+  /** A training: the card when the screen has it, or just its id (from chat). */
+  FeedComments: { item?: FeedItem; checkInId?: number };
   UserProfile: { userId?: number } | undefined;
   EditUserProfile: undefined;
   Submissions: { userId?: number } | undefined;

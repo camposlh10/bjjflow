@@ -15,7 +15,8 @@ import { AthleteIcon, GymIcon, PersonBadge } from './BadgeIcons';
 import Icon, { type IconName } from './Icon';
 import { PostMenu, roleLabel } from './PostCard';
 import PostMedia from './PostMedia';
-import { FeedPhoto, durationLabel, sessionLabel, useFeedItemActions } from './TrainingCard';
+import { FeedSocialBar, FollowButton, RepostLine } from './FeedSocial';
+import { FeedPhoto, durationLabel, sessionLabel } from './TrainingCard';
 
 /*
  * The home "Comunidade" feed: flat posts separated by hairlines (instead of the
@@ -142,31 +143,35 @@ export function CheckInPost({
   onOpen: (item: FeedItem) => void;
 }) {
   const { author } = item;
-  const { like, onShare } = useFeedItemActions(item);
   const finishes = (item.submissions ?? []).filter((s) => s.direction === 'HIT');
   const when = item.date === todayLocalDate() ? postedAgo(item.createdAt) : trainingDayLabel(item.date);
   const duration = item.durationMinutes ? durationLabel(item.durationMinutes) : null;
 
   return (
     <View style={styles.post}>
-      <Pressable style={styles.header} onPress={() => onPressAuthor(author.id)}>
-        <Avatar name={author.displayName} url={author.avatarUrl} />
-        <View style={{ flex: 1 }}>
-          <View style={styles.gymNameRow}>
-            <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1}>
-              {author.displayName}
-            </Text>
-            <PersonBadge pro={author.pro} />
+      <RepostLine item={item} />
+      <View style={styles.header}>
+        <Pressable style={styles.headerMain} onPress={() => onPressAuthor(author.id)}>
+          <Avatar name={author.displayName} url={author.avatarUrl} />
+          <View style={{ flex: 1 }}>
+            <View style={styles.gymNameRow}>
+              <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1}>
+                {author.displayName}
+              </Text>
+              <PersonBadge pro={author.pro} />
+            </View>
+            <View style={styles.metaRow}>
+              {author.belt && <BeltBar colorHex={author.belt.colorHex} slug={author.belt.slug} />}
+              <Text style={styles.meta} numberOfLines={1}>
+                {when}
+              </Text>
+            </View>
           </View>
-          <View style={styles.metaRow}>
-            {author.belt && <BeltBar colorHex={author.belt.colorHex} slug={author.belt.slug} />}
-            <Text style={styles.meta} numberOfLines={1}>
-              {when}
-            </Text>
-          </View>
-        </View>
-      </Pressable>
+        </Pressable>
+        <FollowButton item={item} />
+      </View>
 
+      {item.title ? <Text style={styles.postTitle}>{item.title}</Text> : null}
       <Text style={styles.session}>
         {sessionLabel(item.sessionType)}
         {duration ? ` · ${duration}` : ''}
@@ -193,26 +198,7 @@ export function CheckInPost({
 
       <ArrowLink label={t('community.viewTraining')} onPress={() => onOpen(item)} />
 
-      <View style={styles.actions}>
-        <ActionButton
-          icon={item.likedByMe ? 'heart' : 'heart-outline'}
-          count={item.likeCount}
-          size={22}
-          color={item.likedByMe ? palette.primary : palette.textSecondary}
-          onPress={() => like.mutate()}
-          accessibilityLabel={t('a11y.like')}
-        />
-        <ActionButton
-          icon="comment-outline"
-          count={item.commentCount}
-          size={22}
-          onPress={() => onOpen(item)}
-          accessibilityLabel={t('a11y.comment')}
-        />
-        <View style={{ flex: 1 }} />
-        {/* Sessions can be shared, not saved: the backend only bookmarks gym posts. */}
-        <ActionButton icon="share-outline" size={22} onPress={onShare} accessibilityLabel={t('a11y.share')} />
-      </View>
+      <FeedSocialBar item={item} onComment={() => onOpen(item)} onPressPerson={onPressAuthor} />
     </View>
   );
 }
@@ -363,6 +349,7 @@ const styles = makeStyles(() => ({
     borderBottomColor: palette.surfaceVariant,
   },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   gymLogo: {
     backgroundColor: palette.surfaceVariant,
     alignItems: 'center',
@@ -390,6 +377,7 @@ const styles = makeStyles(() => ({
   beltRank: { width: 9, height: '100%' },
   session: { color: palette.textSecondary, fontSize: 13 },
   body: { color: palette.textPrimary, fontSize: 15, lineHeight: 21 },
+  postTitle: { color: palette.textPrimary, fontSize: 17, fontWeight: '800', lineHeight: 22 },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {

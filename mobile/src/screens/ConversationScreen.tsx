@@ -17,9 +17,9 @@ import {
 } from 'react-native';
 import { ActivityIndicator } from 'react-native-paper';
 
-import { DirectMessage, getMessages, startConversation } from '../api/messages';
+import { DirectMessage, getMessages, SharedTraining, startConversation } from '../api/messages';
 import { resolveMediaUrl } from '../api/posts';
-import { t } from '../i18n';
+import { t, TranslationKey } from '../i18n';
 import { discardMessage, queueMessage, retryMessage, useOutbox } from '../offline/outbox';
 import { useRealtimeStatus } from '../realtime/realtime';
 import { useAuthStore } from '../store/authStore';
@@ -248,6 +248,17 @@ export default function ConversationScreen() {
             // Group consecutive messages from the same sender (tighter spacing, IG-style).
             const prev = data[index - 1];
             const grouped = prev && prev.fromMe === item.fromMe;
+            const training = 'training' in item ? item.training : null;
+            if (training) {
+              return (
+                <View style={[styles.bubbleRow, item.fromMe ? styles.rowMine : styles.rowTheirs, { marginTop: grouped ? 2 : 10 }]}>
+                  <TrainingBubble
+                    training={training}
+                    onOpen={() => navigation.navigate('FeedComments', { checkInId: training.checkInId })}
+                  />
+                </View>
+              );
+            }
             return (
               <View
                 style={[
@@ -304,6 +315,50 @@ export default function ConversationScreen() {
   );
 }
 
+/** A training sent from the feed: author, photo, title and type, tap to open it. */
+function TrainingBubble({ training, onOpen }: { training: SharedTraining; onOpen: () => void }) {
+  if (!training.available) {
+    return (
+      <View style={[styles.trainingCard, styles.trainingGone]}>
+        <Icon name="lock-outline" size={16} color={palette.textSecondary} />
+        <Text style={styles.trainingGoneText}>{t('feed.unavailable')}</Text>
+      </View>
+    );
+  }
+  const type = training.sessionType ? t(`checkin.type.${training.sessionType}` as TranslationKey) : null;
+  const minutes = training.durationMinutes;
+  const duration = minutes ? (minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60 ? String(minutes % 60).padStart(2, '0') : ''}` : `${minutes}min`) : null;
+  return (
+    <Pressable onPress={onOpen} style={({ pressed }) => [styles.trainingCard, pressed && { opacity: 0.85 }]} accessibilityRole="button">
+      <View style={styles.trainingHead}>
+        {training.authorAvatarUrl ? (
+          <Image source={{ uri: resolveMediaUrl(training.authorAvatarUrl) }} style={styles.trainingAvatar} />
+        ) : (
+          <View style={[styles.trainingAvatar, styles.trainingAvatarEmpty]}>
+            <Icon name="account" size={14} color={palette.textSecondary} />
+          </View>
+        )}
+        <Text style={styles.trainingAuthor} numberOfLines={1}>
+          {training.authorName}
+        </Text>
+      </View>
+      {training.photoUrl ? (
+        <Image source={{ uri: resolveMediaUrl(training.photoUrl) }} style={styles.trainingPhoto} resizeMode="cover" />
+      ) : (
+        <View style={styles.trainingNoPhoto}>
+          <Icon name="karate" size={34} color={palette.primary} />
+        </View>
+      )}
+      <View style={styles.trainingBody}>
+        <Text style={styles.trainingTitle} numberOfLines={2}>
+          {training.title || t('feed.sharedTraining')}
+        </Text>
+        <Text style={styles.trainingMeta}>{[type, duration].filter(Boolean).join(' · ')}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 const styles = makeStyles(() => ({
   container: { flex: 1, backgroundColor: palette.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -320,6 +375,25 @@ const styles = makeStyles(() => ({
   loadEarlier: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16, minHeight: 40, justifyContent: 'center' },
   loadEarlierText: { color: palette.primary, fontSize: 13, fontWeight: '600' },
   bubblePending: { opacity: 0.6 },
+  trainingCard: {
+    width: 230,
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.surfaceVariant,
+  },
+  trainingHead: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10 },
+  trainingAvatar: { width: 24, height: 24, borderRadius: 12 },
+  trainingAvatarEmpty: { backgroundColor: palette.surfaceVariant, alignItems: 'center', justifyContent: 'center' },
+  trainingAuthor: { color: palette.textPrimary, fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  trainingPhoto: { width: '100%', height: 150 },
+  trainingNoPhoto: { height: 90, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.surfaceVariant },
+  trainingBody: { padding: 10, gap: 2 },
+  trainingTitle: { color: palette.textPrimary, fontSize: 14, fontWeight: '800' },
+  trainingMeta: { color: palette.textSecondary, fontSize: 12 },
+  trainingGone: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, width: undefined },
+  trainingGoneText: { color: palette.textSecondary, fontSize: 13 },
   bubbleFailed: { opacity: 0.6 },
   status: { color: palette.textSecondary, fontSize: 11, marginTop: 2 },
   statusFailed: { color: palette.primary },

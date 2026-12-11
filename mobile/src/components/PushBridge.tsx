@@ -13,7 +13,9 @@ import {
   requestAndRegister,
   shouldOfferPrompt,
 } from '../notifications/push';
+import { isRecordingNotification } from '../notifications/recordingNotification';
 import { useRatingBurst } from '../store/ratingBurstStore';
+import { useRecording } from '../store/recordingStore';
 import { makeStyles, palette } from '../theme/theme';
 import Icon from './Icon';
 import SafeFade from './SafeFade';
@@ -34,11 +36,19 @@ export default function PushBridge() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
     void registerIfAllowed();
+    // The "Gravando treino" notification opens the recorder; others open their link.
+    const handle = (response: Notifications.NotificationResponse) => {
+      if (isRecordingNotification(response.notification)) {
+        if (useRecording.getState().recording) useRecording.getState().openScreen();
+        return;
+      }
+      openLink(linkOf(response));
+    };
     // Opened by tapping a notification while the app was closed.
     void Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (response) setTimeout(() => openLink(linkOf(response)), 600);
+      if (response) setTimeout(() => handle(response), 600);
     });
-    const sub = Notifications.addNotificationResponseReceivedListener((response) => openLink(linkOf(response)));
+    const sub = Notifications.addNotificationResponseReceivedListener(handle);
     return () => sub.remove();
   }, []);
 

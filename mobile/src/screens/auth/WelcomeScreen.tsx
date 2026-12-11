@@ -43,6 +43,14 @@ export default function WelcomeScreen({ navigation }: Props) {
           onPress={() => navigation.navigate('LogIn')}>
           {t('welcome.haveAccount')}
         </Button>
+        <Button
+          mode="text"
+          compact
+          textColor={palette.textSecondary}
+          labelStyle={styles.forgot}
+          onPress={() => navigation.navigate('ForgotPassword')}>
+          {t('welcome.forgot')}
+        </Button>
       </Animated.View>
     </View>
   );
@@ -73,5 +81,9 @@ const styles = makeStyles(() => ({
   },
   buttonContent: {
     paddingVertical: 6,
+  },
+  forgot: {
+    fontSize: 13,
+    textDecorationLine: 'underline',
   },
 }));

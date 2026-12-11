@@ -5,6 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { api } from '../api/client';
+import { isRecordingNotification } from './recordingNotification';
 
 /**
  * Phone notifications: asking permission, registering this phone with the
@@ -28,8 +29,9 @@ export const pushSupported = Platform.OS !== 'web' && Device.isDevice;
 if (Platform.OS !== 'web') {
   // While the app is open, still show the banner (the in-app pop-ups cover challenges).
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
+    handleNotification: async (notification) => ({
+      // The recording notification is for the lock screen: no banner over the app.
+      shouldShowBanner: !isRecordingNotification(notification),
       shouldShowList: true,
       shouldPlaySound: false,
       shouldSetBadge: false,

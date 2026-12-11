@@ -129,6 +129,9 @@ const MAP: Partial<Record<IconName, LucideIcon>> = {
   'image-plus': L.ImagePlus,
   play: L.Play,
   'play-circle': L.CirclePlay,
+  pause: L.Pause,
+  stop: L.Square,
+  history: L.History,
   'video-outline': L.Video,
   'video-plus': L.Video,
   'video-off-outline': L.VideoOff,
@@ -140,6 +143,7 @@ const MAP: Partial<Record<IconName, LucideIcon>> = {
   'message-text-outline': L.MessageSquareText,
   'message-alert-outline': L.MessageSquareWarning,
   'email-outline': L.Mail,
+  'email-check-outline': L.MailCheck,
   'phone-outline': L.Phone,
   at: L.AtSign,
   // places & info

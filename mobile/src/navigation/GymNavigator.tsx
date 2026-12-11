@@ -42,7 +42,8 @@ export type GymStackParamList = {
   Attendance: { classId: number; date: string; title: string };
   MemberProfile: { userId: number };
   EditUserProfile: undefined;
-  FeedComments: { item: FeedItem };
+  /** A training: the card when the screen has it, or just its id (from chat). */
+  FeedComments: { item?: FeedItem; checkInId?: number };
   Submissions: { userId?: number } | undefined;
   CreateProduct: undefined;
   GymProfile: undefined;

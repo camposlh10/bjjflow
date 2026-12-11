@@ -26,17 +26,18 @@ public class CheckInDtos {
             @NotNull LocalDate date,
             @Size(max = 20) String sessionType,
             @Min(5) @Max(600) Integer durationMinutes,
-            @Size(max = 500) String notes,
+            @Size(max = 2000) String notes,
             @Size(max = 10) String visibility,
             @Size(max = 255) String photoKey,
             @Size(max = 100) @jakarta.validation.Valid List<SubmissionInput> submissions,
             // Optional id chosen by the app; sending the same one twice creates one check-in.
-            @Size(max = 64) String clientId) {
+            @Size(max = 64) String clientId,
+            @Size(max = 80) String title) {
     }
 
     /** {@code pointsEarned}: rating this check-in just earned (0 on a repeat day or a late log). */
     public record CheckInDto(Long id, LocalDate date, String sessionType, Integer durationMinutes, String notes,
-            int pointsEarned, String visibility) {
+            int pointsEarned, String visibility, String title) {
     }
 
     /** Fixing a logged training: every field is replaced. */
@@ -44,8 +45,9 @@ public class CheckInDtos {
             @NotNull LocalDate date,
             @Size(max = 20) String sessionType,
             @Min(5) @Max(600) Integer durationMinutes,
-            @Size(max = 500) String notes,
-            @Size(max = 10) String visibility) {
+            @Size(max = 2000) String notes,
+            @Size(max = 10) String visibility,
+            @Size(max = 80) String title) {
     }
 
     public record StatsResponse(

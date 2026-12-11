@@ -37,6 +37,10 @@ public class CheckIn {
     @Column(name = "duration_minutes")
     private Integer durationMinutes;
 
+    /** Optional headline shown on the feed card. */
+    private String title;
+
+    /** The description: how the session went. */
     private String notes;
 
     /** PUBLIC (shown on the global Comunidade feed) or PRIVATE (default). */

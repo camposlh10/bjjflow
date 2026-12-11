@@ -64,6 +64,7 @@ public class ProfileService {
     private final com.bjjflow.backend.storage.MediaStorage mediaStorage;
     private final com.bjjflow.backend.notifications.NotificationService notificationService;
     private final PersonEvents personEvents;
+    private final com.bjjflow.backend.auth.EmailVerificationService emailVerificationService;
 
     @Transactional(readOnly = true)
     public ProfileDtos.SettingsDto settings(Long userId) {
@@ -126,8 +127,13 @@ public class ProfileService {
                 .ifPresent(other -> {
                     throw new ApiException(HttpStatus.CONFLICT, "EMAIL_ALREADY_USED", "Email is already registered");
                 });
+        boolean changed = !email.equals(u.getEmail());
         u.setEmail(email);
         userRepository.save(u);
+        if (changed) {
+            // A new address has to be confirmed like at sign-up.
+            emailVerificationService.startVerification(u);
+        }
         return settings(userId);
     }
 

@@ -63,7 +63,8 @@ public class CheckInService {
         checkIn.setCheckDate(request.date());
         checkIn.setSessionType(request.sessionType());
         checkIn.setDurationMinutes(request.durationMinutes());
-        checkIn.setNotes(request.notes());
+        checkIn.setNotes(blankToNull(request.notes()));
+        checkIn.setTitle(blankToNull(request.title()));
         checkIn.setVisibility(normalizeVisibility(request.visibility()));
         checkIn.setPhotoKey(blankToNull(request.photoKey()));
         checkIn.setClientId(clientId);
@@ -92,7 +93,8 @@ public class CheckInService {
 
     private static CheckInDto toDto(CheckIn checkIn, int pointsEarned) {
         return new CheckInDto(checkIn.getId(), checkIn.getCheckDate(), checkIn.getSessionType(),
-                checkIn.getDurationMinutes(), checkIn.getNotes(), pointsEarned, checkIn.getVisibility());
+                checkIn.getDurationMinutes(), checkIn.getNotes(), pointsEarned, checkIn.getVisibility(),
+                checkIn.getTitle());
     }
 
     /**
@@ -116,6 +118,7 @@ public class CheckInService {
         checkIn.setSessionType(request.sessionType());
         checkIn.setDurationMinutes(request.durationMinutes());
         checkIn.setNotes(blankToNull(request.notes()));
+        checkIn.setTitle(blankToNull(request.title()));
         checkIn.setVisibility(normalizeVisibility(request.visibility()));
         checkInRepository.saveAndFlush(checkIn);
         int points = 0;
@@ -141,6 +144,9 @@ public class CheckInService {
         LocalDate date = checkIn.getCheckDate();
         jdbc.update("DELETE FROM check_in_likes WHERE check_in_id = ?", checkInId);
         jdbc.update("DELETE FROM check_in_comments WHERE check_in_id = ?", checkInId);
+        jdbc.update("DELETE FROM check_in_reposts WHERE check_in_id = ?", checkInId);
+        // A chat that carried it keeps the message, shown as "no longer available".
+        jdbc.update("UPDATE messages SET check_in_id = NULL WHERE check_in_id = ?", checkInId);
         jdbc.update("DELETE FROM submission_logs WHERE check_in_id = ?", checkInId);
         jdbc.update("UPDATE pain_logs SET check_in_id = NULL WHERE check_in_id = ?", checkInId);
         checkInRepository.delete(checkIn);

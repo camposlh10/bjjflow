@@ -41,6 +41,9 @@ export type CreateCheckInPayload = {
   date: string;
   sessionType?: string;
   durationMinutes?: number;
+  /** Headline shown on the feed card (up to 80 characters). */
+  title?: string;
+  /** The description (up to 2000 characters). */
   notes?: string;
   /** PUBLIC shares the session to the global Comunidade feed; PRIVATE keeps it to the user. */
   visibility?: Visibility;
@@ -70,6 +73,7 @@ export type CheckInEntry = {
   date: string;
   sessionType: string | null;
   durationMinutes: number | null;
+  title?: string | null;
   notes: string | null;
   /** PUBLIC or PRIVATE (absent from older servers). */
   visibility?: Visibility;
@@ -79,6 +83,7 @@ export type UpdateCheckInPayload = {
   date: string;
   sessionType?: string;
   durationMinutes?: number;
+  title?: string;
   notes?: string;
   visibility?: Visibility;
 };

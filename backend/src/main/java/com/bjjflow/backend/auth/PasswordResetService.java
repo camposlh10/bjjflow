@@ -34,6 +34,7 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final com.bjjflow.backend.jobs.JobQueue jobQueue;
     private final RefreshTokenService refreshTokenService;
+    private final EmailVerificationService emailVerificationService;
 
     /** Always succeeds (no account enumeration). Emails a code only if the account exists. */
     @Transactional
@@ -78,6 +79,8 @@ public class PasswordResetService {
         userRepository.save(user);
         token.setUsed(true);
         tokenRepository.save(token);
+        // The code reached their inbox, so the address is theirs.
+        emailVerificationService.markVerified(user);
         // Whoever knew the old password is signed out everywhere.
         refreshTokenService.revokeAllForUser(user.getId(), null);
     }
