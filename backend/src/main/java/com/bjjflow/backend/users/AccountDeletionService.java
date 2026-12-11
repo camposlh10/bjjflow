@@ -151,6 +151,8 @@ public class AccountDeletionService {
         keys.addAll(jdbc.queryForList("select storage_key from user_photos where user_id = :u", u, String.class));
         keys.addAll(jdbc.queryForList("select photo_key from check_ins where user_id = :u", u, String.class));
         keys.addAll(jdbc.queryForList("select media_key from personal_techniques where user_id = :u", u, String.class));
+        keys.addAll(jdbc.queryForList("select thumbnail_key from personal_techniques where user_id = :u", u,
+                String.class));
         keys.addAll(jdbc.queryForList("""
                 select m.storage_key from gym_post_media m
                 join gym_posts p on p.id = m.post_id

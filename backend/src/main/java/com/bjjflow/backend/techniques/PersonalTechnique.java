@@ -43,6 +43,10 @@ public class PersonalTechnique {
     @Column(name = "media_key")
     private String mediaKey;
 
+    /** Our stored copy of the video's thumbnail (shared links) or a frame of the uploaded video. */
+    @Column(name = "thumbnail_key")
+    private String thumbnailKey;
+
     @Column(name = "created_at")
     private Instant createdAt;
 

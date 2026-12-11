@@ -1,9 +1,10 @@
 import Icon from '../components/Icon';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useEffect, useState } from 'react';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from 'react-native-paper';
 
 import { resolveMediaUrl } from '../api/posts';
@@ -14,7 +15,10 @@ import {
   getTechniques,
   toggleTechniqueFavorite,
 } from '../api/techniques';
+import LinkVideoModal from '../components/LinkVideoModal';
 import VideoModal from '../components/VideoModal';
+import { useShareInbox } from '../store/shareInboxStore';
+import { PROVIDER_COLOR, PROVIDER_LABEL, extractUrl, providerOf } from '../utils/videoLinks';
 import { CATEGORY_COLORS, DIFFICULTY_LABELS, categoryLabel } from '../constants/techniques';
 import { t } from '../i18n';
 import type { ProgressStackParamList } from '../navigation/ProgressNavigator';
@@ -26,8 +30,22 @@ const FAV = '__FAV__';
 
 export default function TechniquesScreen() {
   const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteProp<ProgressStackParamList, 'Techniques'>>();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<'library' | 'mine'>('library');
+  const [tab, setTab] = useState<'library' | 'mine'>(route.params?.tab ?? 'library');
+  const [watching, setWatching] = useState<{ url: string; title: string } | null>(null);
+  const receiveShare = useShareInbox((s) => s.receive);
+
+  // Saving a shared video lands here, on Minhas técnicas.
+  useEffect(() => {
+    if (route.params?.tab) setTab(route.params.tab);
+  }, [route.params?.tab]);
+
+  const pasteLink = async () => {
+    const url = extractUrl(await Clipboard.getStringAsync().catch(() => ''));
+    if (url) receiveShare({ kind: 'link', url });
+    else Alert.alert(t('library.paste.none'), t('library.paste.howTo'));
+  };
   const [category, setCategory] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [playing, setPlaying] = useState<string | null>(null);
@@ -129,12 +147,22 @@ export default function TechniquesScreen() {
         </ScrollView>
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-          <Pressable
-            style={styles.addBtn}
-            onPress={() => navigation.navigate('PersonalTechniqueEditor', {})}>
-            <Icon name="plus-circle" size={20} color={palette.primary} />
-            <Text style={styles.addText}>{t('techniques.mine.add')}</Text>
-          </Pressable>
+          <View style={styles.addRow}>
+            <Pressable style={[styles.addBtn, { flex: 1 }]} onPress={pasteLink}>
+              <Icon name="content-copy" size={18} color={palette.primary} />
+              <Text style={styles.addText}>{t('library.paste.button')}</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.addBtn, { flex: 1 }]}
+              onPress={() => navigation.navigate('PersonalTechniqueEditor', {})}>
+              <Icon name="plus-circle" size={18} color={palette.primary} />
+              <Text style={styles.addText}>{t('techniques.mine.add')}</Text>
+            </Pressable>
+          </View>
+          <View style={styles.shareHint}>
+            <Icon name="share-outline" size={16} color={palette.textSecondary} />
+            <Text style={styles.shareHintText}>{t('library.hint')}</Text>
+          </View>
           {mineCategories.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
               <Chip label={t('techniques.all')} active={mineCategory === null} onPress={() => setMineCategory(null)} />
@@ -155,12 +183,37 @@ export default function TechniquesScreen() {
           ) : mineData.length === 0 ? (
             <Text style={styles.empty}>{t('techniques.mine.empty')}</Text>
           ) : (
-            mineItems.map((p) => (
+            mineItems.map((p) => {
+              const hasVideo = !!(p.mediaUrl || p.videoUrl);
+              const provider = p.videoUrl ? providerOf(p.videoUrl) : null;
+              const play = () => {
+                if (p.mediaUrl) setPlaying(resolveMediaUrl(p.mediaUrl));
+                else if (p.videoUrl) setWatching({ url: p.videoUrl, title: p.name });
+              };
+              return (
               <Pressable
                 key={p.id}
                 style={styles.row}
                 onPress={() => navigation.navigate('PersonalTechniqueEditor', { technique: p })}>
-                <View style={[styles.dot, { backgroundColor: p.color ?? palette.primary }]} />
+                {hasVideo ? (
+                  <Pressable onPress={play} style={styles.thumbBox} accessibilityLabel={t('techniques.watchVideo')}>
+                    {p.thumbnailUrl ? (
+                      <Image source={{ uri: resolveMediaUrl(p.thumbnailUrl) }} style={StyleSheet.absoluteFill} />
+                    ) : (
+                      <View style={[StyleSheet.absoluteFill, { backgroundColor: (p.color ?? palette.primary) + '33' }]} />
+                    )}
+                    <View style={styles.thumbPlay}>
+                      <Icon name="play" size={14} color="#FFFFFF" />
+                    </View>
+                    {provider && provider !== 'link' && (
+                      <View style={[styles.thumbBadge, { backgroundColor: PROVIDER_COLOR[provider] }]}>
+                        <Text style={styles.thumbBadgeText}>{PROVIDER_LABEL[provider]}</Text>
+                      </View>
+                    )}
+                  </Pressable>
+                ) : (
+                  <View style={[styles.dot, { backgroundColor: p.color ?? palette.primary }]} />
+                )}
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowName}>{p.name}</Text>
                   {!!(p.category || p.notes) && (
@@ -169,27 +222,20 @@ export default function TechniquesScreen() {
                     </Text>
                   )}
                 </View>
-                {!!(p.mediaUrl || p.videoUrl) && (
-                  <Pressable
-                    hitSlop={8}
-                    onPress={() => {
-                      if (p.mediaUrl) setPlaying(resolveMediaUrl(p.mediaUrl));
-                      else if (p.videoUrl) Linking.openURL(p.videoUrl);
-                    }}>
-                    <Icon
-                      name={p.mediaUrl ? 'play-circle' : 'open-in-new'}
-                      size={24}
-                      color={palette.primary}
-                    />
+                {hasVideo && (
+                  <Pressable hitSlop={8} onPress={play}>
+                    <Icon name="play-circle" size={24} color={palette.primary} />
                   </Pressable>
                 )}
               </Pressable>
-            ))
+              );
+            })
           )}
         </ScrollView>
       )}
 
       {playing && <VideoModal url={playing} onClose={() => setPlaying(null)} />}
+      {watching && <LinkVideoModal url={watching.url} title={watching.title} onClose={() => setWatching(null)} />}
     </View>
   );
 }
@@ -274,4 +320,26 @@ const styles = makeStyles(() => ({
     marginTop: 4,
   },
   addText: { color: palette.primary, fontWeight: '700' },
+  addRow: { flexDirection: 'row', gap: 10 },
+  shareHint: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, marginBottom: 4 },
+  shareHintText: { flex: 1, color: palette.textSecondary, fontSize: 12, lineHeight: 17 },
+  thumbBox: {
+    width: 76,
+    height: 54,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: palette.surfaceVariant,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumbPlay: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#000000AA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumbBadge: { position: 'absolute', left: 4, bottom: 4, borderRadius: 4, paddingHorizontal: 4, paddingVertical: 1 },
+  thumbBadgeText: { color: '#FFFFFF', fontSize: 8, fontWeight: '800' },
 }));

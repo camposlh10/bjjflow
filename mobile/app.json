@@ -2,6 +2,7 @@
   "expo": {
     "name": "BJJ Flow",
     "slug": "bjj-flow-mobile",
+    "scheme": "bjjflow",
     "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -81,6 +82,22 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#0D0D10"
+        }
+      ],
+      [
+        "expo-share-intent",
+        {
+          "iosActivationRules": {
+            "NSExtensionActivationSupportsWebURLWithMaxCount": 1,
+            "NSExtensionActivationSupportsWebPageWithMaxCount": 1,
+            "NSExtensionActivationSupportsText": true,
+            "NSExtensionActivationSupportsMovieWithMaxCount": 1
+          },
+          "iosShareExtensionName": "BJJ Flow",
+          "androidIntentFilters": [
+            "text/*",
+            "video/*"
+          ]
         }
       ]
     ],

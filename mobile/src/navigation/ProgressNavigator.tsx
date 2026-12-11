@@ -15,7 +15,7 @@ import { palette } from '../theme/theme';
 export type ProgressStackParamList = {
   ProgressMain: undefined;
   Metrics: undefined;
-  Techniques: undefined;
+  Techniques: { tab?: 'library' | 'mine' } | undefined;
   TechniqueDetail: { id: number };
   PersonalTechniqueEditor: { technique?: PersonalTechnique } | undefined;
   BodyMap: undefined;

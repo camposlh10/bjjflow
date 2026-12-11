@@ -16,6 +16,7 @@ import ChallengeInvite from '../components/compete/ChallengeInvite';
 import SyncBridge from '../components/SyncBridge';
 import SyncStatus from '../components/SyncStatus';
 import RecordSheet from '../components/RecordSheet';
+import SaveToLibrarySheet from '../components/SaveToLibrarySheet';
 import RecordingPill from '../components/RecordingPill';
 import { useRecording } from '../store/recordingStore';
 import { t } from '../i18n';
@@ -163,6 +164,7 @@ export default function AppTabs() {
       />
     </Tab.Navigator>
     <RecordSheet />
+    <SaveToLibrarySheet />
     <CheckInSheet visible={checkInOpen} onClose={closeCheckIn} />
     <RatingBurst />
     <TrainingSavedPrompt />

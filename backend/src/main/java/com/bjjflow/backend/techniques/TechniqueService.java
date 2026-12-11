@@ -96,19 +96,29 @@ public class TechniqueService {
     }
 
     @Transactional
-    public PersonalTechniqueDto personalCreate(Long userId, PersonalTechniqueRequest req) {
+    public PersonalTechniqueDto personalCreate(Long userId, PersonalTechniqueRequest req, String thumbnailKey) {
         PersonalTechnique p = new PersonalTechnique();
         p.setUserId(userId);
         apply(p, req);
+        p.setThumbnailKey(thumbnailKey);
         return toPersonalDto(personalTechniqueRepository.save(p));
     }
 
     @Transactional
-    public PersonalTechniqueDto personalUpdate(Long userId, Long id, PersonalTechniqueRequest req) {
+    public PersonalTechniqueDto personalUpdate(Long userId, Long id, PersonalTechniqueRequest req,
+            String thumbnailKey) {
         PersonalTechnique p = personalTechniqueRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TECHNIQUE_NOT_FOUND",
                         "Technique not found"));
+        boolean videoChanged = !java.util.Objects.equals(p.getVideoUrl(), blankToNull(req.videoUrl()))
+                || !java.util.Objects.equals(p.getMediaKey(), blankToNull(req.mediaKey()));
         apply(p, req);
+        // Older app versions don't send thumbnails: keep the current one unless the video itself changed.
+        if (thumbnailKey != null) {
+            p.setThumbnailKey(thumbnailKey);
+        } else if (videoChanged) {
+            p.setThumbnailKey(null);
+        }
         return toPersonalDto(personalTechniqueRepository.save(p));
     }
 
@@ -143,8 +153,9 @@ public class TechniqueService {
 
     private PersonalTechniqueDto toPersonalDto(PersonalTechnique p) {
         String mediaUrl = p.getMediaKey() == null ? null : mediaStorage.urlFor(p.getMediaKey());
+        String thumbnailUrl = p.getThumbnailKey() == null ? null : mediaStorage.urlFor(p.getThumbnailKey());
         return new PersonalTechniqueDto(p.getId(), p.getName(), p.getCategory(), p.getNotes(), p.getVideoUrl(),
-                p.getColor(), p.getMediaKey(), mediaUrl, p.getCreatedAt());
+                p.getColor(), p.getMediaKey(), mediaUrl, p.getCreatedAt(), thumbnailUrl);
     }
 
     private static int nullSafe(Integer v) {
