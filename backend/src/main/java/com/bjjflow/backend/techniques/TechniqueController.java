@@ -30,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 public class TechniqueController {
 
     private final TechniqueService techniqueService;
+    private final LinkPreviewService linkPreviewService;
 
     private static Long userId(Authentication auth) {
         return Long.parseLong(auth.getName());
@@ -69,13 +70,27 @@ public class TechniqueController {
 
     @PostMapping("/users/me/techniques")
     public PersonalTechniqueDto personalCreate(Authentication auth, @Valid @RequestBody PersonalTechniqueRequest req) {
-        return techniqueService.personalCreate(userId(auth), req);
+        return techniqueService.personalCreate(userId(auth), req, thumbnail(req));
+    }
+
+    /** Title and thumbnail for a video link someone is saving (shared from Instagram, YouTube...). */
+    @GetMapping("/link-preview")
+    public LinkPreviewService.LinkPreviewDto linkPreview(@RequestParam String url) {
+        return linkPreviewService.preview(url);
+    }
+
+    /** Fetched outside the save transaction: downloading a thumbnail can take a few seconds. */
+    private String thumbnail(PersonalTechniqueRequest req) {
+        if (req.thumbnailKey() != null && !req.thumbnailKey().isBlank()) {
+            return req.thumbnailKey().trim();
+        }
+        return linkPreviewService.storeThumbnail(req.thumbnailUrl());
     }
 
     @PutMapping("/users/me/techniques/{id}")
     public PersonalTechniqueDto personalUpdate(Authentication auth, @PathVariable Long id,
             @Valid @RequestBody PersonalTechniqueRequest req) {
-        return techniqueService.personalUpdate(userId(auth), id, req);
+        return techniqueService.personalUpdate(userId(auth), id, req, thumbnail(req));
     }
 
     @DeleteMapping("/users/me/techniques/{id}")

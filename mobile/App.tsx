@@ -6,6 +6,7 @@ import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import ErrorBoundary from './src/components/ErrorBoundary';
+import { ShareIntentRoot } from './src/components/ShareIntentBridge';
 import { PaperIcon } from './src/components/Icon';
 import RootNavigator from './src/navigation/RootNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
@@ -30,28 +31,31 @@ export default function App() {
   }, [hydrate, hydrateLocale, hydrateTheme]);
 
   return (
-    <SafeAreaProvider>
-      {/* The query cache is saved on the device, so screens show their last data
-          offline and right after launch, then refresh when the network allows. */}
-      <PersistQueryClientProvider
-        client={queryClient}
-        persistOptions={{
-          persister: asyncStoragePersister,
-          maxAge: CACHE_MAX_AGE,
-          buster: CACHE_BUSTER,
-          dehydrateOptions: { shouldDehydrateQuery: (query) => query.state.status === 'success' },
-        }}>
-        {/* Paper's buttons, chips and inputs draw the same line icons as the rest of the app. */}
-        <PaperProvider theme={paperThemeFor(scheme)} settings={{ icon: PaperIcon }}>
-          {/* Remount the tree on locale/scheme change so t() + themed styles re-read. */}
-          <NavigationContainer ref={navigationRef} key={`${locale}-${scheme}`} theme={navigationThemeFor(scheme)}>
-            <ErrorBoundary>
-              <RootNavigator />
-            </ErrorBoundary>
-            <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
-          </NavigationContainer>
-        </PaperProvider>
-      </PersistQueryClientProvider>
-    </SafeAreaProvider>
+    // Outermost, as expo-share-intent asks: videos shared from other apps arrive here.
+    <ShareIntentRoot>
+      <SafeAreaProvider>
+        {/* The query cache is saved on the device, so screens show their last data
+            offline and right after launch, then refresh when the network allows. */}
+        <PersistQueryClientProvider
+          client={queryClient}
+          persistOptions={{
+            persister: asyncStoragePersister,
+            maxAge: CACHE_MAX_AGE,
+            buster: CACHE_BUSTER,
+            dehydrateOptions: { shouldDehydrateQuery: (query) => query.state.status === 'success' },
+          }}>
+          {/* Paper's buttons, chips and inputs draw the same line icons as the rest of the app. */}
+          <PaperProvider theme={paperThemeFor(scheme)} settings={{ icon: PaperIcon }}>
+            {/* Remount the tree on locale/scheme change so t() + themed styles re-read. */}
+            <NavigationContainer ref={navigationRef} key={`${locale}-${scheme}`} theme={navigationThemeFor(scheme)}>
+              <ErrorBoundary>
+                <RootNavigator />
+              </ErrorBoundary>
+              <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
+            </NavigationContainer>
+          </PaperProvider>
+        </PersistQueryClientProvider>
+      </SafeAreaProvider>
+    </ShareIntentRoot>
   );
 }

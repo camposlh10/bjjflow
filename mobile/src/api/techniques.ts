@@ -37,6 +37,8 @@ export type PersonalTechnique = {
   mediaKey: string | null;
   mediaUrl: string | null;
   createdAt: string;
+  /** Thumbnail of a saved video (a copy kept by the server), when there is one. */
+  thumbnailUrl?: string | null;
 };
 
 export type PersonalTechniqueInput = {
@@ -46,7 +48,25 @@ export type PersonalTechniqueInput = {
   videoUrl?: string | null;
   color?: string | null;
   mediaKey?: string | null;
+  /** A video site's thumbnail from the link preview; the server saves its own copy. */
+  thumbnailUrl?: string | null;
+  /** An uploaded thumbnail (a frame of a video from the phone). */
+  thumbnailKey?: string | null;
 };
+
+/** Title and thumbnail of a video link (YouTube, Instagram, Facebook, TikTok, Vimeo). */
+export type LinkPreview = {
+  url: string;
+  provider: 'youtube' | 'instagram' | 'facebook' | 'tiktok' | 'vimeo' | 'link';
+  title: string | null;
+  author: string | null;
+  thumbnailUrl: string | null;
+};
+
+export async function getLinkPreview(url: string): Promise<LinkPreview> {
+  const { data } = await api.get<LinkPreview>('/link-preview', { params: { url } });
+  return data;
+}
 
 export async function getTechniques(params?: { category?: string; q?: string }): Promise<TechniqueList> {
   const { data } = await api.get<TechniqueList>('/techniques', { params });
