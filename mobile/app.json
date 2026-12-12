@@ -93,7 +93,7 @@
             "NSExtensionActivationSupportsText": true,
             "NSExtensionActivationSupportsMovieWithMaxCount": 1
           },
-          "iosShareExtensionName": "BJJ Flow",
+          "iosShareExtensionName": "Salvar no BJJ Flow",
           "androidIntentFilters": [
             "text/*",
             "video/*"
